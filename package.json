@@ -1,38 +1,28 @@
 {
   "name": "murder-mansion",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
+  "version": "1.0.0",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "lint:game": "eslint src/game src/App.tsx src/state src/ui",
-    "preview": "vite preview"
+    "assets": "node --experimental-strip-types game/pack.mjs",
+    "predev": "npm run assets",
+    "prebuild": "npm run assets",
+    "dev": "vite --configLoader native",
+    "build": "tsc && vite build --configLoader native",
+    "test": "node --experimental-strip-types --test game/*.test.mjs",
+    "lint": "tsc",
+    "preview": "vite preview --configLoader native"
   },
   "dependencies": {
-    "@types/three": "^0.185.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "three": "^0.185.1"
+    "@fontsource/cinzel-decorative": "^5.2.0",
+    "@fontsource/cinzel": "^5.2.0",
+    "@fontsource/source-sans-3": "^5.2.0",
+    "lucide": "^0.468.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@types/node": "^24.10.1",
-    "@types/react": "^19.2.5",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^5.1.1",
-    "autoprefixer": "^10.4.23",
-    "eslint": "^9.39.1",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-react-refresh": "^0.4.24",
-    "globals": "^16.5.0",
-    "kimi-plugin-inspect-react": "^1.0.3",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.19",
-    "tailwindcss-animate": "^1.0.7",
+    "sharp": "^0.34.5",
+    "prettier": "^3.6.2",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.46.4",
-    "vite": "^7.2.4"
+    "vite": "^7.3.8"
   }
 }

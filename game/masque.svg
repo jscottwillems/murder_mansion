@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 100" fill="none">
+  <defs>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#b37938"/><stop offset=".3" stop-color="#fff0ab"/>
+      <stop offset=".55" stop-color="#e8ae60"/><stop offset=".8" stop-color="#916032"/><stop offset="1" stop-color="#ffe9ad"/>
+    </linearGradient>
+    <linearGradient id="garnet" x2=".2" y2="1">
+      <stop stop-color="#ffbd9e"/><stop offset=".28" stop-color="#e33844"/><stop offset=".8" stop-color="#710621"/><stop offset="1" stop-color="#fa5350"/>
+    </linearGradient>
+    <g id="half">
+      <g stroke="#efbe73">
+        <path d="M2 59h152m-110-5h81m-15 10h44m-20-10h13"/>
+        <path d="M61 59h37m42 0q14 0 30-14m-30 14q14 0 30 14" stroke-width="2"/>
+        <path d="M143 59q14-24 36-14m-18 2q-9-8-26-6 13 8 26 6Z"/>
+        <path d="M176 57c-41 11-20 35-10 23 6-8-8-10-6-3m5-15c-30 4-32 27-45 16-5-5 2-11 5-6"/>
+        <path d="M187 43c-29 1-24-26-46-22 13-6 26 4 34 12 0-8-9-19-18-24 22 4 29 17 39 33Z" fill="url(#brass)" stroke-width=".6"/>
+        <path d="M178 32q-18-14-27-24m27 16q-11-11-8-22"/>
+        <path d="M207 36l-4-13m11 13-9-26m17 28-4-19m12 23-5-31m12 29-1-18" opacity=".8"/>
+      </g>
+      <path fill="url(#brass)" d="M24 59l9-4 9 4-9 4zm79 0 4-4 4 4-4 4zm22-5 5-3 5 3-5 3zm10 18q-5 11-23 13 8-10 23-13m33 3q12-10 25-6-10 9-25 6m75 14q-22 12-46-4 22 8 40-2Z"/>
+      <path d="M246 50C230 46 217 28 193 35L164 29q12 10 19 32c5 16 23 28 42 18q11-7 20 6" fill="#271b19" stroke="url(#brass)" stroke-width="2"/>
+      <path fill="url(#brass)" fill-rule="evenodd" d="M246 54c-16-6-30-22-52-16l-23-5q12 10 16 27c6 15 20 23 38 15q10-7 21 5ZM195 51q28-5 38 15-26 5-38-15Z"/>
+      <path stroke="#6a3d22" stroke-width="1.5" d="M239 63q-21-24-46-15c-6 3-6-7-1-6 3 1 2 3 1 3m14 24q12 6 23 0m-28-19c11-6 17 1 12 2m10 2q5-4 11 2m-34 12q-14-13-10-15t5 5"/>
+      <path d="M192 50q25-3 40 14" stroke="#fff3bd" stroke-width="2"/>
+      <path d="M190 55q9 13 20 17l-5 1q-11-5-15-18" fill="#7a4320"/>
+      <path d="M239 47q-31-28-46-17c-10 9-18-17-6-13 4 2 0 7-2 4" stroke="#ffe4a3" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <use href="#half"/><use href="#half" transform="translate(490) scale(-1 1)"/>
+  <path d="M245 0l4 17-4 14-4-14Zm0 26 12 25-12 34-12-34Z" fill="url(#brass)"/>
+  <path d="M245 35l8 16-8 20-8-20Z" fill="url(#garnet)" stroke="#522715" stroke-width="2"/>
+  <path d="M245 39l-5 12 5-3Z" fill="#ffe9bc"/>
+</svg>

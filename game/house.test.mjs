@@ -1,0 +1,128 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { distance, rooms } from './house.ts'
+import { observations } from './observations.ts'
+import { generate, locate, investigate, investigateFree, objective, resolve, rookie, rank } from './case.ts'
+import { sceneArt, hitTarget, targets } from './stage.ts'
+import { open, route } from './path.ts'
+import { files, Sound } from './audio.ts'
+
+test('Learning a lead never changes a search marker or names the furnishing in the HUD', () => {
+  for (const mode of [0, 1, 2]) {
+    const s = generate(54, mode, 0)
+    const pins = () => targets(s, { x: 745, y: 422 }).filter((m) => m.kind === 'search')
+    for (const [i, spot] of s.spots.entries()) {
+      s.room = Math.floor(spot / 4)
+      const before = pins()
+      if (i === 0) s.body = true
+      else s.asked.push(s.witnesses[i - 1])
+      assert.deepEqual(pins(), before)
+      assert.ok(pins().every((m) => !m.hot))
+      if (mode === 0) assert.match(objective(s), /^Who killed /)
+      else assert.equal(objective(s), 'Investigate the ' + rooms[s.room].name)
+      s.searched.push(spot)
+      assert.deepEqual(
+        pins()
+          .filter((m) => m.done)
+          .map((m) => m.id),
+        [spot],
+      )
+    }
+  }
+})
+
+test('A guest in front of a furnishing can be questioned without searching it', () => {
+  const s = generate(12, 0, 0)
+  s.room = rooms.findIndex((r) => r.name === 'Dining Hall')
+  const table = rooms[s.room].items.find((p) => p.name === 'Banquet table')
+  const markers = targets(s, { x: table.x, y: table.y + 105 })
+  const p = { x: table.x, y: table.y - 46 }
+  assert.equal(markers[hitTarget(markers, p)].kind, 'ask')
+  assert.equal(markers[hitTarget(markers, { ...p, x: p.x + 85 })].name, 'Banquet table')
+  assert.equal(hitTarget(markers, { x: 0, y: 0 }), -1)
+})
+
+test('Every furnishing has a clear approach, a specific observation and artwork', () => {
+  const s = generate(34, 1, 0)
+  assert.equal(observations.length, 36)
+  for (const [i, room] of rooms.entries()) {
+    for (const asset of sceneArt(s, i)) assert.ok(existsSync('public/assets/' + asset), asset)
+    let start = { x: 591, y: 547 }
+    for (const p of room.items.slice(0, 4)) {
+      const end = { x: p.x + (p.x < 350 ? 87 : p.x > 820 ? -85 : 0), y: p.y + 55 }
+      const steps = route(i, start, end)
+      assert.ok(
+        steps.every((step) => open(i, step)),
+        p.name,
+      )
+      start = steps.at(-1) ?? start
+      assert.ok(distance(start, p) < 130, p.name)
+    }
+  }
+})
+test('Interrogations, confession, archive and progression survive a save round trip', () => {
+  const s = JSON.parse(JSON.stringify(generate(456, 0, 0)))
+  const question = (kind) => {
+    s.room = locate(s, s.killer)
+    assert.ok(investigate(s, kind, s.killer))
+  }
+  question('ask')
+  assert.ok(investigateFree(s, 'host', s.killer))
+  question('press')
+  for (const p of [...s.spots, ...s.pages.slice(0, 3)]) {
+    s.room = Math.floor(p / 4)
+    assert.ok(investigate(s, 'search', p))
+  }
+  const verdict = () => resolve(s, rookie(), s.killer, s.method, s.motive, true)
+  assert.equal(verdict().confession, false)
+  s.room = locate(s, s.killer)
+  assert.ok(investigateFree(s, 'register', s.killer))
+  question('confront')
+  const result = verdict()
+  assert.ok(result.correct && result.archive && result.confession)
+  assert.deepEqual(result.next.pages, [0, 1, 2])
+  assert.equal(rank(result.next.xp), 1)
+  assert.deepEqual([0, 80, 210, 390, 620].map(rank), [0, 1, 2, 3, 4])
+})
+test('Fountain gets louder nearby and fades away on exit. Muting stops all loops', () => {
+  for (const file of Object.values(files)) assert.ok(existsSync('public/assets/audio/' + file))
+  const clips = new Map()
+  globalThis.document = { hidden: false }
+  globalThis.Audio = class {
+    paused = true
+    constructor(src) {
+      clips.set(src, this)
+    }
+    async play() {
+      this.paused = false
+    }
+    pause() {
+      this.paused = true
+    }
+  }
+  globalThis.window = globalThis
+  globalThis.AudioContext = class {
+    currentTime = 0
+    createGain() {
+      return { connect() {}, gain: { value: 0 } }
+    }
+  }
+  const prefs = { effects: 85, music: 50, mute: false }
+  const mixer = new Sound(prefs)
+  mixer.start()
+  const tick = (room, x, y) => {
+    for (let i = 0; i < 100; i++) mixer.tick(room, { x, y }, false, 0.03)
+  }
+  tick(2, 60, 560)
+  const water = clips.get('./assets/audio/fountain.mp3'),
+    far = water.volume
+  tick(2, 550, 324)
+  assert.ok(!water.paused && water.volume > far && far > 0)
+  tick(4, 550, 324)
+  assert.ok(water.paused)
+  assert.ok(!clips.get('./assets/audio/ticktock-loop.wav').paused)
+  prefs.mute = true
+  mixer.update()
+  assert.ok([...clips.values()].every((clip) => clip.paused))
+})

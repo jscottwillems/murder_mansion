@@ -1,0 +1,172 @@
+import { distance, rooms, type Point } from './house.ts'
+
+export type Preferences = { music: number; effects: number; mute: boolean; motion: boolean }
+export const files: Record<string, string> = {
+  rain: 'rain.mp3',
+  theme: 'Midnight in the Static.mp3',
+  clock: 'ticktock-loop.wav',
+  fire: 'fire.mp3',
+  fountain: 'fountain.mp3',
+  stove: 'fire.mp3',
+  piano: 'piano.mp3',
+  steps: 'footsteps.mp3',
+  note: 'scribble.m4a',
+  hour: 'chime.m4a',
+  found: 'discovery.mp3',
+  end: 'chord.mp3',
+}
+export class Sound {
+  private ctx?: AudioContext
+  private master?: GainNode
+  private loops = new Map<string, HTMLAudioElement>()
+  private oneShots = new Set<HTMLAudioElement>()
+  private next = 0
+  private room = -1
+  private prefs: Preferences
+  constructor(p: Preferences) {
+    this.prefs = p
+  }
+  start() {
+    if (!this.ctx && window.AudioContext) {
+      this.ctx = new AudioContext()
+      this.master = this.ctx.createGain()
+      this.master.connect(this.ctx.destination)
+      this.update()
+    }
+    if (this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {})
+  }
+  private gain() {
+    return this.prefs.mute || document.hidden ? 0 : this.prefs.effects / 100
+  }
+  update() {
+    if (this.master) this.master.gain.value = this.gain()
+    this.oneShots.forEach((a) => (a.volume = this.gain() * 0.55))
+    if (this.prefs.mute || document.hidden)
+      this.loops.forEach((a) => {
+        a.pause()
+        a.volume = 0
+      })
+  }
+  private play(a: HTMLAudioElement) {
+    void a.play().catch(() => {})
+  }
+  private tone(freq: number, length: number, vol: number, delay = 0, pan = 0, kind: OscillatorType = 'sine') {
+    const c = this.ctx
+    if (!c || !this.master || !this.gain()) return
+    const t = c.currentTime + delay,
+      o = c.createOscillator(),
+      g = c.createGain(),
+      p = c.createStereoPanner()
+    p.pan.value = pan
+    o.type = kind
+    o.frequency.setValueAtTime(freq, t)
+    o.frequency.exponentialRampToValueAtTime(freq * 0.93, t + length)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(vol, t + 0.007)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    o.connect(g).connect(p).connect(this.master)
+    o.start(t)
+    o.stop(t + length)
+  }
+  rustle() {
+    const c = this.ctx
+    if (!c || !this.master || !this.gain()) return
+    const noise = c.createBuffer(1, Math.floor(0.45 * c.sampleRate), c.sampleRate)
+    const samples = noise.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    const source = c.createBufferSource(),
+      filter = c.createBiquadFilter(),
+      gain = c.createGain()
+    const t = c.currentTime
+    source.buffer = noise
+    filter.type = 'lowpass'
+    filter.frequency.setValueAtTime(370, t)
+    filter.frequency.linearRampToValueAtTime(1180, t + 0.18)
+    filter.frequency.linearRampToValueAtTime(260, t + 0.44)
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.28, t + 0.16)
+    gain.gain.linearRampToValueAtTime(0, t + 0.44)
+    source.connect(filter).connect(gain).connect(this.master)
+    source.start()
+  }
+  cue(id: string) {
+    if (!this.gain()) return
+    if (['piano', 'note', 'hour', 'found', 'end'].includes(id)) {
+      const a = new Audio('./assets/audio/' + files[id])
+      a.volume = 0.55 * this.gain()
+      this.oneShots.add(a)
+      a.onended = a.onerror = () => this.oneShots.delete(a)
+      this.play(a)
+      return
+    }
+    const f: Record<string, number> = {
+      metal: 940,
+      glass: 1510,
+      cloth: 140,
+      wood: 108,
+      stone: 290,
+      paper: 370,
+      door: 74,
+      click: 640,
+      drip: 580,
+      clock: 420,
+      fountain: 780,
+      music: 330,
+      stove: 101,
+      fire: 87,
+    }
+    const hz = f[id] || 350
+    this.tone(hz, 0.24, 0.14, 0, 0, 'triangle')
+    this.tone(hz * 1.51, id === 'glass' || id === 'metal' ? 0.58 : 0.14, 0.075, 0.065)
+  }
+  private mix(id: string, volume: number, dt: number) {
+    let a = this.loops.get(id)
+    if (!a && volume > 0.001) {
+      a = new Audio('./assets/audio/' + files[id])
+      a.loop = true
+      a.volume = 0
+      this.loops.set(id, a)
+    }
+    if (!a) return
+    a.volume += (volume - a.volume) * Math.min(1, dt * 5)
+    if (volume === 0 && a.volume < 0.002) {
+      a.pause()
+      a.volume = 0
+    } else if (a.paused && volume > 0) this.play(a)
+  }
+  tick(room: number, player: Point, walking: boolean, dt: number) {
+    if (!this.ctx || document.hidden || this.prefs.mute) return
+    const active = rooms[room],
+      gain = this.gain()
+    const levels: Record<string, number> = {
+      rain: gain * (room === 2 ? 0.24 : 0.095),
+      steps: walking ? 0.26 * gain : 0,
+      theme: this.prefs.mute ? 0 : (this.prefs.music / 100) * (room === 5 ? 0.09 : 0.34),
+    }
+    if (room !== this.room) {
+      this.room = room
+      this.next = 0
+    }
+    for (const p of active?.items ?? []) {
+      const strength = gain * Math.max(0.14, 1 - distance(p, player) / 850)
+      if (['clock', 'fire', 'stove', 'fountain'].includes(p.sound)) {
+        levels[p.sound] = strength * ({ clock: 0.32, fire: 0.45, stove: 0.23, fountain: 0.66 }[p.sound] ?? 0)
+      }
+      if (this.ctx.currentTime < this.next) continue
+      const pan = Math.min(0.8, Math.max(-0.8, (p.x - player.x) / 650))
+      if (p.sound === 'drip') {
+        this.tone(810, 0.25, 0.1 * strength, 0, pan)
+        this.tone(1140, 0.32, 0.07 * strength, 0.04, pan)
+        this.next = this.ctx.currentTime + 2 + Math.random() * 2
+      }
+      if (p.sound === 'music') {
+        ;[294, 349, 440, 523, 466, 440, 349, 330].forEach((f, i) =>
+          this.tone(f, 0.57, 0.047 * strength, i * 0.38, pan, 'triangle'),
+        )
+        this.next = this.ctx.currentTime + 6
+      }
+    }
+    for (const id of new Set([...this.loops.keys(), ...Object.keys(levels)]))
+      this.mix(id, levels[id] || 0, dt)
+  }
+}
