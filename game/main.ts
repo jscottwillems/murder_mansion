@@ -2,18 +2,22 @@ import '@fontsource/cinzel-decorative/latin-700.css'
 import '@fontsource/cinzel/latin-600.css'
 import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
+import '@fontsource/bodoni-moda/latin-600.css'
+import '@fontsource/bodoni-moda/latin-400.css'
 import './style.css'
+import './menu.css'
+import './journal.css'
+import { floorPlan } from './floorPlan.ts'
 import {
   createElement,
   BookOpen,
   Map as MapIcon,
   Scale,
-  Settings,
+  ArrowLeft,
   Volume2,
   VolumeX,
   X,
   ArrowRight,
-  KeyRound,
   Fingerprint,
   Search,
   Clock,
@@ -26,15 +30,15 @@ import {
   CircleHelp,
   Archive,
   Moon,
-  Diamond,
   Crosshair,
   Pause,
   Skull,
   FileText,
   MapPin,
-  Play,
 } from 'lucide'
-import { rooms, furnishing, roomOf } from './house.ts'
+import { rooms, furnishing, roomOf, searchStep } from './house.ts'
+import { dawn, deathOf, night, type Death } from './night.ts'
+import { clock } from './clock.ts'
 import {
   cast,
   conversation,
@@ -45,7 +49,8 @@ import {
   rank,
   ranks,
   modes,
-  minutes,
+  costs,
+  type TimedAction,
   generate,
   rookie,
   documents,
@@ -53,14 +58,14 @@ import {
   known,
   lead,
   objective,
-  evidenceArt,
+  exhibit,
   report,
+  laterReport,
   finding,
   methods,
   motives,
   resolve,
   locate,
-  present,
   time,
   investigate,
   price,
@@ -75,12 +80,11 @@ const icons = {
   BookOpen,
   MapIcon,
   Scale,
-  Settings,
+  ArrowLeft,
   Volume2,
   VolumeX,
   X,
   ArrowRight,
-  KeyRound,
   Fingerprint,
   Search,
   Clock,
@@ -93,13 +97,11 @@ const icons = {
   CircleHelp,
   Archive,
   Moon,
-  Diamond,
   Crosshair,
   Pause,
   Skull,
   FileText,
   MapPin,
-  Play,
 }
 type Icon = keyof typeof icons
 const icon = (id: Icon) => createElement(icons[id]).outerHTML
@@ -112,22 +114,9 @@ const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getEle
 const portraitRoot = new URL('./assets/portraits/', document.baseURI).pathname
 const portrait = (g: number, expression = 0) =>
   `<span class="portrait" aria-hidden="true" style="--face:url('${portraitRoot}${cast[g].id}.webp');--expression:${(expression * 100) / 3}%"></span>`
-const frame = '<div class="border" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
-const emblems: Record<string, Icon> = {
-  setup: 'KeyRound',
-  career: 'Award',
-  help: 'BookOpen',
-  settings: 'Settings',
-  pause: 'Pause',
-  map: 'MapIcon',
-  body: 'Skull',
-  search: 'Search',
-  talk: 'MessageCircle',
-  journal: 'Feather',
-  accuse: 'Scale',
-  result: 'Scale',
-  archive: 'Archive',
-}
+const choice = (key: string, label: string, selected: boolean) =>
+  `<button data-key="${key}" aria-pressed="${selected}" class="${selected ? 'chosen' : ''}">${label}</button>`
+let opener: string | undefined
 const app = get('app')
 const storageKey = 'rookwood.1'
 const practice = new URLSearchParams(location.search).has('practice')
@@ -171,7 +160,7 @@ let suspect = -1,
   weapon = -1,
   reason = -1,
   publish = false
-app.innerHTML = `<div id="home"><div class="rain"></div>${frame}<section id="menu"></section></div>
+app.innerHTML = `<div id="home"><div class="rain"></div><section id="menu"></section></div>
 <section id="play" hidden><header id="hud"></header><div id="space"><div id="stage">
 <canvas id="scene" width="1650" height="900" aria-label="Rookwood Hall"></canvas><div id="pins"></div>
 </div></div><footer id="bar"></footer></section><div id="veil" hidden></div><div id="toast" role="status"></div>`
@@ -190,31 +179,62 @@ function home() {
   get('play').hidden = true
   get('home').hidden = false
   get('menu').innerHTML = `
-  <div class="monogram" aria-hidden="true"></div>
-  <h1><span>Murder</span> <b>Mansion</b></h1>
+  <h1><span>Murder</span> <span>Mansion</span></h1>
   <div class="subtitle">The Rookwood Ball</div>
-  <nav>
-  ${data.active ? button('resume', 'Continue case', 'Play', 'primary') : ''}
-  ${button('setup', 'New case', 'Search', data.active ? '' : 'primary')}
-  ${button('career', 'Career', 'Award')}
-  ${button('help', 'How to play', 'BookOpen')}
-  ${button('settings', 'Settings', 'Settings')}
-  </nav>
-  <div class="signature">${icon('Diamond')} England &nbsp; · &nbsp; Autumn 1931 ${icon('Diamond')}</div>`
+  <nav class="choices" aria-label="Main menu">
+  ${data.active ? button('resume', 'Continue case') : ''}
+  ${button('setup', 'New case')}
+  ${button('career', 'Career')}
+  ${button('help', 'How to play')}
+  ${button('settings', 'Settings')}
+  </nav>`
   close()
   if (!saved) toast('This browser can’t save your progress.')
 }
+let bulletin = ''
+let actionStart: number | undefined
 function show(key: string, kicker: string, title: string, body: string, style = '', returnTo = '') {
   stage.cancel()
+  const samePanel = panel === key
+  const scroll =
+    samePanel && (key === 'settings' || key === 'setup') ? veil.querySelector('.modal')?.scrollTop : 0
+  const focused =
+    document.activeElement instanceof HTMLButtonElement ? document.activeElement.dataset.key : ''
+  if (!panel) opener = focused
   panel = key
   back = returnTo
+  const menu = ['setup', 'career', 'help', 'settings', 'pause', 'archive'].includes(key)
+  veil.classList.toggle('menu-view', menu)
   veil.hidden = false
+  const exit =
+    menu && key !== 'pause'
+      ? button('close', 'Back', 'ArrowLeft', 'back')
+      : key === 'result' || key === 'pause'
+        ? ''
+        : small('close', 'Close', 'X')
+  const divider = ['body', 'search', 'talk'].includes(key)
+    ? clock(s, actionStart)
+    : '<div class="rule" aria-hidden="true"></div>'
+  actionStart = undefined
+  const heading =
+    key === 'journal'
+      ? ''
+      : `<div class="kicker">${kicker}</div><h2>${title}</h2>${divider}`
   veil.innerHTML = `<section role="dialog" aria-modal="true" aria-label="${title}" class="panel ${style}" data-panel="${key}">
-  ${frame}${key === 'result' ? '' : small('close', 'Close', 'X')}
-  <div class="modal"><div class="kicker">${kicker}</div><h2>${title}</h2>
-  <div class="rule" aria-hidden="true">${icon(emblems[key])}</div>${body}</div></section>`
+  ${exit}
+  <div class="modal">${heading}${bulletin}${body}</div></section>`
+  bulletin = ''
   get('home').inert = get('play').inert = true
-  veil.querySelector('button')?.focus({ preventScroll: true })
+  const focus =
+    samePanel && focused && key !== 'talk'
+      ? veil.querySelector<HTMLButtonElement>(`[data-key="${focused}"]`)
+      : null
+  const target =
+    focus ??
+    veil.querySelector<HTMLButtonElement>('.choices button, .modes .chosen') ??
+    veil.querySelector('button')
+  target?.focus({ preventScroll: true })
+  if (scroll) veil.querySelector('.modal')!.scrollTop = scroll
 }
 function close() {
   panel = back = ''
@@ -222,6 +242,11 @@ function close() {
   veil.innerHTML = ''
   get('home').inert = get('play').inert = false
   if (playing) refresh()
+  if (opener)
+    get(playing ? 'play' : 'home')
+      .querySelector<HTMLButtonElement>(`[data-key="${opener}"]`)
+      ?.focus({ preventScroll: true })
+  opener = undefined
 }
 function dismiss() {
   if (panel === 'result') home()
@@ -231,18 +256,20 @@ function dismiss() {
   else close()
 }
 const briefing =
-  'Sir Edgar Rooke, the owner of Rookwood Hall, hired you to guard him at tonight’s masked ball. You were at his side while ten guests played a game in the private wing. Only the ten players had access.'
+  'Sir Edgar Rooke hired you to guard him at his masked ball. While you stood watch, ten guests entered the private wing. No one else had access.'
 function setup() {
+  const rates = costs[mode]
   show(
     'setup',
-    'Rookwood Hall · Midnight',
+    'Rookwood Hall · Autumn 1931',
     'Nine suspects',
     `
-    <p>${briefing}</p><p>Each player had to deliver an unsigned message without being recognised. When the steward opened the doors at midnight, one player was dead. Find the killer among the other nine before the flooded bridge reopens at six.</p>
-    <div class="row modes">${modes.map((m, i) => (i === 2 && rank(data.career.xp) < 3 ? '' : button('mode:' + i, m, undefined, i === mode ? 'chosen' : ''))).join('')}</div>
-    <p class="mode-info"><strong>${icon('Clock')} ${360 / minutes[mode]} actions · ${minutes[mode]} minutes each</strong>${mode ? 'Use witness descriptions to find hiding places. Compare the clues with the guest register yourself.' : 'The scene report names the guests to interview. Choose where to search and compare the evidence yourself.'}</p>
+    <p>${briefing}</p>
+    <p>Each guest had to deliver an unsigned message without being recognised. At midnight the steward opened the doors and found one guest dead. The killer is still among them and may strike again. The bridge reopens at six.</p>
+    <div class="row modes" role="group" aria-label="Difficulty">${modes.map((m, i) => (i === 2 && rank(data.career.xp) < 3 ? '' : choice('mode:' + i, m, i === mode))).join('')}</div>
+    <div class="mode-info" aria-live="polite"><strong>Searches ${rates.search - searchStep}–${rates.search + searchStep} min · Statements ${rates.ask} min</strong>${mode ? 'Witnesses describe hiding places indirectly. Match the clues to the guest register.' : 'The scene report names the guests to interview. Follow their leads and compare the clues with the guest register.'}</div>
     ${data.active ? '<p class="warn">A new case replaces your unfinished one. You keep your rank, XP and collected pages.</p>' : ''}
-    ${button('begin', data.active ? 'Replace saved case' : 'Enter the mansion', 'KeyRound', 'primary')}`,
+    ${button('begin', data.active ? 'Replace saved case' : 'Enter the mansion', 'ArrowRight', 'primary')}`,
   )
 }
 function career() {
@@ -257,11 +284,11 @@ function career() {
       [p.wins + '/' + p.cases, 'Cases solved'],
       [p.streak, 'Win streak'],
       [p.best, 'Best case XP'],
-      [p.pages.length + '/9', 'Documents collected'],
+      [p.pages.length + '/9', 'Pages found'],
     ]
       .map(([n, t]) => `<div><b>${n}</b>${t}</div>`)
       .join('')}</div>
-    <p class="muted">Finish a case to keep the XP you earn from clues and pages. Solving it quickly earns a bonus. Promotions carry over to future cases.</p>
+    <p class="muted">Finish a case to bank XP from clues and pages. Solve it quickly for a bonus. You keep each promotion.</p>
     ${ranks[l + 1] ? `<div class="promotion"><progress aria-label="Progress to next rank" value="${p.xp - ranks[l][1]}" max="${ranks[l + 1][1] - ranks[l][1]}"></progress>${ranks[l + 1][1] - p.xp} XP to ${ranks[l + 1][0]}</div>` : ''}
     ${ranks.map(([title, xp, item, detail], i) => `<div class="entry ${i === l ? 'current' : ''} ${i <= l ? 'gold' : ''}">${icon(i <= l ? 'Award' : 'Lock')}<div><strong>${title} · ${xp} XP</strong><br>${item} — ${detail}</div></div>`).join('')}
     ${p.pages.length ? button('archive', 'Read the Blue Case', 'Archive') : ''}`,
@@ -275,12 +302,15 @@ function help() {
     'Find the killer, weapon and motive',
     'How to play',
     `
-    <div class="entry">${icon('Search')}<div><strong>Examine the body.</strong> Click the skull to learn how the victim died and whom to question. Click a guest to talk or a magnifying glass to search a furnishing. You can also walk with WASD or the arrow keys and press E to interact.</div></div>
-    <div class="entry">${icon('Clock')}<div><strong>Follow the leads.</strong> Open the map with M and choose a room. Guests move at 2 and 4 am. A search or question costs one action unless marked free. Travel and reviewing notes take no time. After a search, you can show what you found to the witness who sent you there.</div></div>
-    <div class="entry">${icon('BookOpen')}<div><strong>Compare the clues.</strong> Press J and open Guests. The steward recorded what each guest received for the party game. Compare his register with the three clues you find. Click a name to cross it off.</div></div>
-    <div class="entry">${icon('Scale')}<div><strong>Make one accusation.</strong> The body reveals the weapon. Look for evidence of why someone wanted the victim dead. At 6 am the search ends. You can still review your journal and accuse.</div></div>
-    <div class="entry">${icon('FileText')}<div><strong>Optional investigation.</strong> Some guests came to the ball on an errand. If you uncover three documents in one night, you can decide whether to take them to the press.</div></div>
-    ${button('close', playing ? 'Back to pause menu' : 'Back to menu', 'ArrowRight', 'primary')}`,
+    <ol class="instructions">
+      <li><strong>Examine the body</strong>Click the skull to learn how the victim died and whom to question. Click a guest to talk or a magnifying glass to search. You can also walk with WASD or the arrow keys and press E to interact.</li>
+      <li><strong>Follow the leads</strong>Press M to find guests and travel. Guests move as you investigate. Travel, reading and free questions stop the clock.</li>
+      <li><strong>Watch the clock</strong>The gold ring shows how much time you have until six. Check the cost before you act. A quick follow-up takes less time than a confrontation. Your last action can use the remaining minutes.</li>
+      <li><strong>Watch for further attacks</strong>The killer seeks out isolated guests and won’t strike in your room. If a witness dies, examine their belongings for free. Their notes may preserve a lead.</li>
+      <li><strong>Compare the clues</strong>Press J and open Guests. Match your three clues to the steward’s record of what each guest received. Click a name to cross it off.</li>
+      <li><strong>Make one accusation</strong>Identify the weapon and motive for the first murder. At six the search ends, but you can still review your journal and accuse.</li>
+      <li><strong>The Blue Case</strong>Some guests came on a private errand. Find three documents in one night and decide whether to take them to the press.</li>
+    </ol>`,
     'wide',
     playing ? 'pause' : '',
   )
@@ -292,8 +322,8 @@ function settings() {
     'Settings',
     `
     ${(['music', 'effects'] as const).map((k) => `<label>${k === 'music' ? 'Music' : 'Ambience & effects'}<input aria-label="${k}" data-volume="${k}" type="range" min="0" max="100" value="${prefs[k]}" style="--level:${prefs[k]}%"><output>${prefs[k]}%</output></label>`).join('')}
-    <div class="row">${button('mute', prefs.mute ? 'Unmute' : 'Mute', prefs.mute ? 'VolumeX' : 'Volume2')}${button('motion', prefs.motion ? 'Reduce motion' : 'Restore motion', 'Eye')}</div>
-    <p class="muted">${practice ? 'Practice mode leaves your saved case and career unchanged.' : saved ? 'This browser saves your case and career automatically.' : 'This browser can’t save your progress.'}</p>${button('close', 'Done', 'Check', 'primary')}`,
+    <div class="preferences">${choice('mute', 'Mute audio', prefs.mute)}${choice('motion', 'Reduce motion', !prefs.motion)}</div>
+    <p class="muted">${practice ? 'Practice mode leaves your saved case and career unchanged.' : saved ? 'This browser saves your case and career automatically.' : 'This browser can’t save your progress.'}</p>${button('close', 'Done', undefined, 'primary')}`,
     '',
     playing ? 'pause' : '',
   )
@@ -303,10 +333,10 @@ function pause() {
     'pause',
     rooms[s.room].name + ' · ' + time(s),
     'Case paused',
-    `<nav>
-    ${button('close', 'Resume', 'Play', 'primary')}${button('career', 'Career', 'Award')}
-    ${button('settings', 'Settings', 'Settings')}${button('help', 'How to play', 'BookOpen')}
-    ${button('home', practice || !saved ? 'Main menu' : 'Save & return to menu', 'Feather')}</nav>`,
+    `<nav class="choices" aria-label="Pause menu">
+    ${button('close', 'Resume')}${button('career', 'Career')}
+    ${button('help', 'How to play')}${button('settings', 'Settings')}
+    ${button('home', practice || !saved ? 'Main menu' : 'Save & return to menu')}</nav>`,
   )
 }
 function transition(next: Run, i: number, swap: () => void) {
@@ -348,14 +378,18 @@ function timeCost(minutes: number, verb?: string) {
 }
 function pin(m: Target, i: number) {
   const verb = { body: 'examine', search: 'search', ask: 'question' }[m.kind]
-  const cost = price(s, m.kind === 'ask')
+  const later = m.kind === 'body' && m.id !== s.victim
+  const cost = price(s, m.kind, m.id)
+  const badge = m.kind === 'search' && !m.done && cost ? `<b aria-hidden="true">${cost}m</b>` : ''
   const detail = m.done
     ? ''
-    : s.elapsed === 360
-      ? '<small>Dawn</small>'
-      : cost
-        ? timeCost(cost, verb)
-        : '<small>First question free</small>'
+    : later
+      ? '<small>Free to examine</small>'
+      : s.elapsed === dawn
+        ? '<small>Dawn</small>'
+        : cost
+          ? timeCost(cost, verb)
+          : '<small>First question free</small>'
   const symbol = m.done
     ? 'Check'
     : m.kind === 'ask'
@@ -364,15 +398,15 @@ function pin(m: Target, i: number) {
         ? 'Skull'
         : 'Search'
   return `<button class="pin ${m.done ? 'done' : m.hot ? 'hot' : ''} ${m.kind} ${m.top < 115 ? 'below' : ''}" aria-labelledby="pin-name-${i}" data-key="pin:${i}">
-    <i>${icon(symbol)}</i><span id="pin-name-${i}">${m.name}${detail}</span></button>`
+    <i>${icon(symbol)}</i>${badge}<span id="pin-name-${i}">${m.name}${detail}</span></button>`
 }
 function refresh() {
   stage.sync(s)
   const room = rooms[s.room]
   get('hud').innerHTML =
     `<div class="location"><span class="kicker">Rookwood Hall</span><h3>${room.name}</h3></div>
-    <div class="objective"><span class="kicker">${icon('Crosshair')} ${s.elapsed === 360 ? '6 am' : s.mode === 0 && s.body ? 'The case' : 'Next step'}</span><div>${objective(s)}</div></div>
-    <div class="clock ${s.elapsed >= 300 ? 'warn' : ''}">${icon('Clock')}<div>${time(s)}<small>${(360 - s.elapsed) / minutes[s.mode]} ${360 - s.elapsed === minutes[s.mode] ? 'action' : 'actions'} left</small></div></div>
+    <div class="objective"><span class="kicker">${icon('Crosshair')} ${s.elapsed === dawn ? '6 am' : s.mode === 0 && s.body ? 'The case' : 'Next step'}</span><div>${objective(s)}</div></div>
+    ${clock(s)}
     ${small('mute', prefs.mute ? 'Unmute' : 'Mute', prefs.mute ? 'VolumeX' : 'Volume2')}${small('pause', 'Pause · Esc', 'Pause')}`
   get('pins').innerHTML = stage.markers.map(pin).join('')
   positionPins()
@@ -387,7 +421,7 @@ function positionPins() {
   const pins = get('pins').children
   stage.markers.forEach((m, i) => {
     const el = pins[i] as HTMLElement
-    if (i !== 4 && el.style.left) return
+    if (m.kind !== 'ask' && el.style.left) return
     el.style.left = m.x / 11 + '%'
     el.style.top = Math.max(34, m.top) / 6 + '%'
   })
@@ -395,28 +429,12 @@ function positionPins() {
 function map() {
   show(
     'map',
-    'Guests change rooms at 2 and 4 am',
+    'Rookwood Hall',
     'Mansion map',
-    `
-    <p class="muted">Choose a room to travel. Counts show furnishings searched.</p><div class="map">${rooms
-      .map((r, i) => {
-        const g = present(s, i),
-          here = s.room === i,
-          dead = s.scene === i && !s.body,
-          witness =
-            s.mode !== 0 &&
-            s.body &&
-            s.witnesses.some((v, j) => g === v && !known(s, j + 1) && !evidence(s)[j + 1])
-        return button(
-          'room:' + i,
-          `<img alt="" src="./assets/${r.items[0].path.replace('.png', '.webp')}"><strong>${r.name}</strong>
-      <span>${cast[g].name}</span><small>${here ? icon('MapPin') : ''}${dead ? 'Victim' : witness ? 'Witness' : here ? 'Here' : s.visits.includes(i) ? 'Visited' : 'Unvisited'} · ${s.searched.filter((p) => Math.floor(p / 4) === i).length}/4</small>`,
-          undefined,
-          (here ? 'chosen ' : '') + (dead || witness ? 'gold' : ''),
-        )
-      })
-      .join('')}</div>${s.mode === 0 ? '' : `<p class="muted">${objective(s)}</p>`}`,
-    'wide',
+    `${floorPlan(s, icon('MapPin'), icon('Search'))}
+    <div class="map-key"><span>${icon('MapPin')} You are here</span><span>${icon('Search')} Furnishings searched</span>
+    <span>† Dead</span><span>${icon('Clock')} Guests move as time passes</span></div>
+    <div class="map-guide">Choose a room to travel.${s.mode === 0 ? '' : ` <strong>${objective(s)}</strong>`}</div>`,
   )
 }
 function travel(i: number) {
@@ -434,29 +452,52 @@ function scan() {
   sound.cue('glass')
   toast('The lens reveals blue fibres. Search the ' + furnishing(s.pages[r]).name.toLowerCase() + '.')
 }
-function charge(kind: 'body' | 'search' | 'ask' | 'press' | 'confront', id: number) {
+function charge(kind: TimedAction, id: number) {
   const prior = s.elapsed
+  const count = night(s).deaths.length
   if (investigate(s, kind, id)) {
     save()
-    if (Math.floor(prior / 120) !== Math.floor(s.elapsed / 120)) {
+    actionStart = prior
+    const deaths = night(s).deaths.slice(count)
+    if (deaths.length) {
+      for (const death of deaths) {
+        bulletin += `<p role="status" class="death-notice">${icon('Skull')} The steward reports that ${cast[death.guest].name} was found dead in the ${rooms[death.room].name}.</p>`
+        if (suspect === death.guest) suspect = -1
+      }
       sound.cue('hour')
-      toast(
-        s.elapsed === 360
-          ? 'It’s six. Review your notes and make your accusation.'
-          : 'The guests have moved. Check the map to find them.',
-      )
-    }
+    } else if (Math.floor(prior / 60) !== Math.floor(s.elapsed / 60)) sound.cue('hour')
+    if (s.elapsed === dawn && prior < dawn) toast('It’s six. Review your notes and make your accusation.')
     refresh()
     return true
   }
   return false
 }
+function clueArt(item: ReturnType<typeof exhibit>) {
+  return `<span class="clue" aria-hidden="true" style="background-image:url('./assets/evidence.webp');background-position:${item.column * 50}% ${item.row * 100}%"></span>`
+}
+function furnishingArt(id: number) {
+  const { path, frames, w, h } = furnishing(id)
+  // Use one frame from the same sheet as the stage, including animated props.
+  return `<span class="furnishing-art" aria-hidden="true" style="aspect-ratio:${w}/${h};--width:${w / Math.max(w, h)}">
+    <img alt="" src="./assets/${path.replace('.png', '.webp')}" style="width:${frames * 100}%">
+  </span>`
+}
 function select(m: Target) {
-  if (!m.done && s.elapsed >= 360) return accuse()
+  if (!m.done && s.elapsed >= dawn && !(m.kind === 'body' && m.id !== s.victim)) return accuse()
   if (m.kind === 'ask') return talk(m.id)
   const fresh = charge(m.kind, m.id)
   if (m.kind === 'body') {
     if (fresh) sound.cue('found')
+    if (m.id !== s.victim) {
+      show(
+        'body',
+        'Further murder · ' + rooms[s.room].name,
+        cast[m.id].name,
+        `<div class="quote">${portrait(m.id)}<p>${laterReport(s, m.id)}</p></div>
+        ${button('close', 'Continue', 'ArrowRight', 'primary')}`,
+      )
+      return
+    }
     show(
       'body',
       'Victim · ' + rooms[s.scene].name,
@@ -475,15 +516,16 @@ function select(m: Target) {
     return
   }
   const idx = s.spots.indexOf(m.id),
+    item = idx >= 0 ? exhibit(s, idx) : null,
     page = s.pages.includes(m.id)
   if (fresh && (idx >= 0 || page)) sound.cue('found')
   show(
     'search',
-    idx >= 0 ? 'Evidence  ·  ' + labels[idx] : page ? 'Document found' : 'No evidence found',
-    idx >= 0 ? s.truth[idx] : m.name,
+    item ? 'Evidence · ' + item.detail : page ? 'Document found' : 'No evidence found',
+    item ? item.name : m.name,
     `
-    ${idx >= 0 ? `<img class="clue" alt="" src="./assets/evidence/${evidenceArt(s)[idx]}.webp">` : ''}
-    <p>${finding(s, m.id)}</p>${page || s.mode !== 0 || s.elapsed === 360 ? `<p class="muted">${page ? archiveHint() : objective(s)}</p>` : ''}
+    ${item ? clueArt(item) : furnishingArt(m.id)}
+    <p>${finding(s, m.id)}</p>${page || s.mode !== 0 || s.elapsed === dawn ? `<p class="muted">${page ? archiveHint() : objective(s)}</p>` : ''}
     ${button('close', 'Continue', 'ArrowRight', 'primary')}`,
   )
 }
@@ -506,13 +548,11 @@ function talk(g: number, response?: InterviewAction) {
   const guest = cast[g],
     { past, choices } = conversation(s, g)
   const last = past.at(-1)
-  const moved = locate(s, g) !== s.room
   const urgent = last?.action === 'host' ? 'press' : last?.action === 'ask' ? 'show' : 'confront'
   const options = choices
     .sort((a, b) => Number(b.action === urgent) - Number(a.action === urgent))
     .map(({ action, prompt }) => {
-      const duration =
-        action === 'ask' ? price(s, true) : action === 'press' || action === 'confront' ? price(s) : 0
+      const duration = price(s, action, g)
       const cost = duration ? timeCost(duration) : '<small>Free</small>'
       return button(action + ':' + g, '<span>' + prompt + '</span>' + cost, interviewIcons[action])
     })
@@ -528,7 +568,7 @@ function talk(g: number, response?: InterviewAction) {
     `${last ? '<p class="asked">' + last.prompt + '</p>' : ''}
     <div class="quote">${portrait(g, expression)}<p>“${last?.reply ?? guest.voice.greeting}”</p></div>
     ${previous}
-    ${moved ? `<p class="muted">${s.elapsed === 360 ? 'It’s six. You can still review this interview in your journal.' : guest.name + ' has gone to the ' + rooms[locate(s, g)].name + '.'}</p>` : '<nav>' + options.join('') + '</nav>'}
+    ${s.elapsed === dawn ? '<p class="muted">It’s six. You can still review this interview in your journal.</p>' : '<nav>' + options.join('') + '</nav>'}
     ${button('close', 'End interview', 'ArrowRight', 'plain')}`,
     'interview',
   )
@@ -540,7 +580,7 @@ function archiveHint() {
     'Miss Ward, the village schoolmistress, split her evidence against Sir Edgar between nine blue envelopes. She hid them separately so one discovery couldn’t cost her the whole story. Her reporter is stranded across the river.'
   if (remaining <= 0)
     return 'You have enough pages to expose Sir Edgar. Choose whether to publish them when you accuse.'
-  if (s.elapsed === 360) return 'You needed three pages from this case to expose Sir Edgar.'
+  if (s.elapsed === dawn) return 'You needed three pages from this case to expose Sir Edgar.'
   return (
     (remaining === 2 ? discovery + ' ' : '') +
     'Find ' +
@@ -564,31 +604,58 @@ function statements() {
     }).join('') || '<p>Interview a guest to record their answers here.</p>'
   )
 }
+function deathEntry(d: Death) {
+  const name = cast[d.guest].name
+  const place = rooms[d.room].name
+  return `<div class="entry">${icon('Skull')}<div><strong>${name} · ${place} · ${time(s, d.minute - s.elapsed)}</strong><br>
+    ${d.examined ? laterReport(s, d.guest) : 'Found dead. Examine the body for free.'}</div>
+    ${small('room:' + d.room, 'Go to ' + place, 'MapPin')}</div>`
+}
 function journal() {
   const found = evidence(s)
+  const victim = cast[s.victim]
+  const scene = rooms[s.scene].name
+  const papers = documents(s)
+  const tabs = ['Leads', 'Guests', 'Statements', papers.length ? 'Blue Case' : 'Documents']
+  const headings = [
+    'Scene notes',
+    'Guest register',
+    'Witness statements',
+    papers.length ? 'Miss Ward’s papers' : 'Documents',
+  ]
   const sections = [
-    `<p class="muted">${briefing} Their task was to deliver unsigned messages without being recognised.</p>${s.body ? `<p class="note">${report(s).replaceAll('\n', '<br>')}</p>` : '<p>Examine the body in the ' + rooms[s.scene].name + ' to find out how ' + cast[s.victim].name + ' died.</p>'}
+    `<p class="assignment">Sir Edgar Rooke hired me to guard him at the ball. Ten guests entered the private wing to deliver unsigned messages in disguise. No one else had access.</p>
+    ${s.body ? `<p>${report(s).replaceAll('\n', '<br>')}</p>` :
+      `<div class="entry first-lead">${icon('Search')}<div>Examine the body in the ${scene} to find out how ${victim.name} died.</div>${small('room:' + s.scene, 'Go to ' + scene, 'MapPin')}</div>`}
+    ${night(s).deaths.map(deathEntry).join('')}
     ${s.spots
       .map((p, i) => {
         if (!found[i] && (s.mode === 0 || (!s.body && !known(s, i)))) return ''
         const r = known(s, i) ? Math.floor(p / 4) : s.body ? locate(s, s.witnesses[i - 1]) : s.scene
-        return `<div class="entry">${found[i] ? '<img class="clue" alt="" src="./assets/evidence/' + evidenceArt(s)[i] + '.webp">' : icon('Search')}
-        <div><strong>${found[i] ? labels[i] + ' · ' + s.truth[i] : lead(s, i)}</strong><br>${found[i] ? finding(s, p) : known(s, i) ? 'Search this spot for evidence.' : s.body ? 'Ask this guest what they saw.' : 'Check the victim’s belongings for leads.'}</div>
+        const item = found[i] ? exhibit(s, i) : null
+        return `<div class="entry">${item ? clueArt(item) : icon('Search')}
+        <div><strong>${item ? item.name + ' · ' + item.detail : lead(s, i)}</strong><br>${item ? finding(s, p) : known(s, i) ? 'Search this spot for evidence.' : s.body ? (deathOf(s, s.witnesses[i - 1]) ? 'Check their belongings.' : 'Ask this guest what they saw.') : 'Check the victim’s belongings for leads.'}</div>
         ${found[i] ? '' : small('room:' + r, 'Go to ' + rooms[r].name, 'MapPin')}</div>`
       })
       .join('')}`,
-    `<p class="muted">The steward gave each player a packet at the door and listed its contents here. Each find reveals another column. Compare the entries with the evidence at the top.</p><p class="muted">Click a name to cross it off or restore it. Use the pin to visit that guest.</p>
+    `<p>The steward recorded each guest’s packet here. Each clue reveals a column. Select a name to cross it off or restore it, or a pin to visit.</p>
     <div class="register"><div class="guest"><b>Guest</b>${labels.map((_, i) => '<b>' + (found[i] ? s.truth[i] : 'Clue ' + (i + 1)) + '</b>').join('')}<span></span></div>
     ${s.order
-      .map(
-        (g) => `<div class="guest ${s.struck.includes(g) ? 'out' : ''}">
-      ${button('strike:' + g, portrait(g) + cast[g].name)}${s.traits[g].map((v, i) => `<span>${found[i] ? v : '—'}</span>`).join('')}
-      ${small('room:' + locate(s, g), 'Visit ' + cast[g].name + ' in the ' + rooms[locate(s, g)].name, 'MapPin')}</div>`,
-      )
+      .map((g) => {
+        const struck = s.struck.includes(g)
+        const room = locate(s, g)
+        const name = cast[g].name
+        const guest = deathOf(s, g)
+          ? `<strong class="warn">† ${name} · Dead</strong>`
+          : `<button data-key="strike:${g}" aria-pressed="${struck}">${portrait(g)}${name}</button>`
+        return `<div class="guest ${struck ? 'out' : ''}">${guest}
+          ${s.traits[g].map((v, i) => `<span>${found[i] ? v : '—'}</span>`).join('')}
+          ${small('room:' + room, 'Find ' + name + ' in the ' + rooms[room].name, 'MapPin')}</div>`
+      })
       .join('')}</div>`,
     statements(),
-    `<p class="muted">${archiveHint()}</p>` +
-      documents(s)
+    `<p>${archiveHint()}</p>` +
+      papers
         .map(
           (p) =>
             `<div class="entry">${icon('FileText')}<div><strong>${roomOf(p)}</strong><br>${finding(s, p)}</div></div>`,
@@ -597,12 +664,34 @@ function journal() {
   ]
   show(
     'journal',
-    time(s) + ' · ' + cast[s.victim].name,
+    '',
     'Case journal',
-    `
-    <div class="row tabs">${['Leads', 'Guests', 'Statements', documents(s).length ? 'Blue Case' : 'Documents'].map((v, i) => button('tab:' + i, v, (['Search', 'Eye', 'MessageCircle', 'Archive'] as const)[i], tab === i ? 'chosen' : '')).join('')}</div>
-    ${sections[tab]}${button('accuse', 'Accuse', 'Scale', 'red')}`,
-    'wide',
+    `<div class="tabs" role="group" aria-label="Journal sections">
+      ${tabs.map((v, i) => choice('tab:' + i, v, tab === i)).join('')}
+    </div>
+    <section class="frontispiece">
+      <div class="imprint">Rookwood Hall &nbsp; · &nbsp; Autumn 1931</div>
+      <h2>Case journal</h2>
+      <div class="photographs" aria-hidden="true"><div class="estate"></div>
+        <div class="snapshot">${portrait(s.victim)}</div>
+      </div>
+      <div class="case-subject"><div class="imprint">First victim</div>
+        <strong>${victim.name}</strong>
+        <div>${victim.role}</div>
+        <em>${scene} · Midnight</em>
+      </div>
+      <div class="exhibits"><div class="imprint">Evidence &nbsp; ${found.filter(Boolean).length} / 3</div>
+        <div class="samples">${found.map((yes, i) => `<div>${yes ? clueArt(exhibit(s, i)) : '<span>?</span>'}
+          ${yes ? s.truth[i] : 'Clue ' + (i + 1)}</div>`).join('')}</div>
+      </div>
+    </section>
+    <section class="journal-leaf">
+      <div class="pocket-title">${portrait(s.victim)}<span>Case journal<br><em>${victim.name} · ${scene}</em></span></div>
+      <div class="leaf-title"><h3>${headings[tab]}</h3><time>${time(s)}</time></div>
+      <div class="journal-notes" tabindex="0" role="region" aria-label="${headings[tab]}">${sections[tab]}</div>
+      <div class="leaf-foot"><span>— &nbsp; ${tab + 1} &nbsp; —</span>${button('accuse', 'Accuse', 'Scale', 'red')}</div>
+    </section>`,
+    'journal',
   )
 }
 function accuse() {
@@ -610,13 +699,13 @@ function accuse() {
     `<label>${name}<select id="${name}"><option value="-1">Choose the ${name.toLowerCase()}</option>${values.map((v, i) => (v ? `<option value="${i}" ${i === current ? 'selected' : ''}>${v}</option>` : '')).join('')}</select></label>`
   show(
     'accuse',
-    'Victim · ' + cast[s.victim].name,
+    'First murder · ' + cast[s.victim].name,
     'Your accusation',
     `
     <p>You have one chance. Confirming your accusation ends the case.</p>
     ${selectList(
       'Killer',
-      cast.map((g, i) => (i === s.victim ? '' : g.name)),
+      cast.map((g, i) => (i === s.victim || deathOf(s, i) ? '' : g.name)),
       suspect,
     )}
     ${selectList(
@@ -660,6 +749,15 @@ function finish() {
     `
     <div class="quote">${portrait(s.killer, 3)}<p><strong>${cast[s.killer].name}</strong> killed ${cast[s.victim].name} in the ${rooms[s.scene].name}. ${motives[s.motive][1]}</p></div>
     <p>Weapon · ${methods[s.method][0]}<br>Motive · ${motives[s.motive][0]}<br>Evidence · ${s.truth.join(' · ')}</p>
+    ${
+      night(s).deaths.length
+        ? '<p>Further victims · ' +
+          night(s)
+            .deaths.map((d) => cast[d.guest].name)
+            .join(', ') +
+          '</p>'
+        : '<p>No one else died before the accusation.</p>'
+    }
     ${correct ? '' : `<p class="warn">Your accusation<br>${cast[suspect].name} · ${methods[weapon][0]} · ${motives[reason][0]}</p>`}
     ${archive ? '<p>When the bridge reopens, you hand the envelopes to the reporter. Miss Ward signs her name beneath the story. Three more families come forward by noon.</p>' : documents(s).length ? '<p>The reporter leaves without the evidence. Miss Ward will have to face Sir Edgar herself.</p>' : ''}
     <div class="stats"><div><b>+${reward}</b>Case XP</div><div><b>${next.xp}</b>Career XP</div><div><b>${next.streak}</b>Win streak</div></div>
@@ -767,12 +865,12 @@ function act(code: string) {
       journal()
       break
     case 'strike': {
-      const scroller = veil.querySelector('.modal')!
+      const scroller = veil.querySelector('.journal-notes')!
       const scroll = scroller.scrollTop
       if (s.struck.includes(i)) s.struck = s.struck.filter((v) => v !== i)
       else s.struck.push(i)
       journal()
-      veil.querySelector('.modal')!.scrollTop = scroll
+      veil.querySelector('.journal-notes')!.scrollTop = scroll
       break
     }
     case 'accuse':
@@ -785,6 +883,10 @@ function act(code: string) {
   app.classList.toggle('still', !prefs.motion)
   save()
 }
+app.addEventListener('pointermove', (e) => {
+  if (!playing || panel === 'pause')
+    (e.target as Element).closest('.choices.keyboard')?.classList.remove('keyboard')
+})
 app.addEventListener('click', (e) => {
   const el = (e.target as Element).closest<HTMLButtonElement>('button[data-key]')
   if (!el || travelling) return
@@ -823,7 +925,6 @@ get('stage').onpointermove = (e) => {
   const marker = (e.target as Element).closest<HTMLButtonElement>('.pin')
   const i = marker ? Number(marker.dataset.key!.split(':')[1]) : stage.hit(point(e))
   stage.hover = i
-  canvas.style.cursor = i >= 0 ? 'pointer' : 'crosshair'
   Array.from(get('pins').children).forEach((n, j) => n.classList.toggle('hover', i === j))
 }
 get('stage').onpointerleave = () => {
@@ -838,6 +939,20 @@ window.addEventListener('keydown', (e) => {
   if (k === 'escape') {
     if (panel) dismiss()
     else if (playing) pause()
+    return
+  }
+  if ((!playing && !panel) || panel === 'pause') {
+    const nav = get(panel ? 'veil' : 'menu').querySelector<HTMLElement>('.choices')!
+    nav.classList.add('keyboard')
+    if (k === 'arrowdown' || k === 'arrowup') {
+      e.preventDefault()
+      const choices = Array.from(nav.querySelectorAll('button'))
+      const current = Math.max(0, choices.indexOf(document.activeElement as HTMLButtonElement))
+      const step = k === 'arrowdown' ? 1 : -1
+      choices[(current + step + choices.length) % choices.length].focus()
+    } else if (k === 'enter' && e.target === document.body) {
+      nav.querySelector('button')?.click()
+    }
     return
   }
   if (!playing || panel === 'result' || e.target instanceof HTMLSelectElement) return

@@ -1,9 +1,11 @@
 import { rooms, distance, type Point, type ObjectArt } from './house.ts'
-import { cast, present, evidence, guestName, type Run } from './case.ts'
+import { cast, evidence, guestName, type Run } from './case.ts'
+import { night, occupants } from './night.ts'
 import { open, route } from './path.ts'
-import { cellSize, drawWalk } from './walk.ts'
+import { cellSize, drawWalk, stride } from './walk.ts'
 import { guestPose } from './guestPose.ts'
 import { drawGlass, drawRain, roomWindows } from './rain.ts'
+import { drawDestination, fixtureCenters, lightRoom } from './lighting.ts'
 import { cellarRats } from './rats.ts'
 import type { Sound } from './audio.ts'
 
@@ -23,7 +25,7 @@ export function sceneArt(s: Run, i: number) {
   const room = rooms[i]
   const list = [
     sheet(-1),
-    sheet(present(s, i)),
+    ...occupants(s, i).map(sheet),
     ...room.items.map((p) => p.path),
     'lighting/' + room.id + '-ceiling-' + room.light + '.png',
     'floors/' + room.id + '.png',
@@ -31,6 +33,7 @@ export function sceneArt(s: Run, i: number) {
     'walls/' + room.id + '.png',
   ]
   if (s.scene === i) list.push(sheet(s.victim))
+  for (const d of night(s).deaths) if (d.room === i) list.push(sheet(d.guest))
   return list
 }
 export async function prepare(s: Run, i: number) {
@@ -70,9 +73,13 @@ export function hitTarget(markers: Target[], p: Point) {
   })
   return front
 }
-export function targets(s: Run, npc: Point): Target[] {
-  const r = s.room,
-    g = present(s, r)
+const places = [
+  { x: 745, y: 422 },
+  { x: 351, y: 409 },
+  { x: 548, y: 470 },
+]
+export function targets(s: Run, positions: Point[] = places): Target[] {
+  const r = s.room
   const list: Target[] = rooms[r].items.slice(0, 4).map((p, i) => {
     const id = 4 * r + i
     return {
@@ -84,26 +91,31 @@ export function targets(s: Run, npc: Point): Target[] {
       hot: false,
     }
   })
-  list.push({
-    ...npc,
-    id: g,
-    kind: 'ask',
-    name: guestName(g),
-    w: 90,
-    top: npc.y - 151,
-    done: s.asked.includes(g),
-    hot: s.mode !== 0 && s.body && s.witnesses.some((v, i) => v === g && !evidence(s)[i + 1]),
-  })
-  if (s.scene === r)
+  occupants(s, r).forEach((g, i) =>
+    list.push({
+      x: positions[i].x,
+      y: positions[i].y,
+      id: g,
+      kind: 'ask',
+      name: guestName(g),
+      w: 90,
+      top: positions[i].y - 151,
+      done: s.asked.includes(g),
+      hot: s.mode !== 0 && s.body && s.witnesses.some((v, i) => v === g && !evidence(s)[i + 1]),
+    }),
+  )
+  const body =
+    s.scene === r ? { guest: s.victim, examined: s.body } : night(s).deaths.find((d) => d.room === r)
+  if (body)
     list.push({
       x: 473,
       y: 433,
       top: 364,
       w: 172,
-      id: s.victim,
+      id: body.guest,
       kind: 'body',
-      name: guestName(s.victim),
-      done: s.body,
+      name: guestName(body.guest),
+      done: body.examined,
       hot: true,
     })
   return list
@@ -114,6 +126,34 @@ function direction(dx: number, dy: number) {
   return Math.abs(dx) > Math.abs(dy) + 0.001 ? (dx > 0 ? 1 : 3) : dy > 0 ? 0 : 2
 }
 const heroSize = (y: number) => 176 + (y - 430) * 0.09
+
+function drawChampagne(c: CanvasRenderingContext2D, p: ObjectArt, lift: number, t: number) {
+  c.save()
+  c.translate(p.x - p.w / 2, p.y - p.h + lift)
+  // The top coupe is slightly left of centre in the 122 × 216 stage artwork.
+  c.scale(p.w / 122, p.h / 216)
+  c.lineWidth = 0.65
+  c.strokeStyle = '#a95e13'
+  let i = 0
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col <= row; col++, i++) {
+      const x = 60 + (col - row / 2) * 15
+      const y = 13 + row * 21.8
+      // Stagger the bubbles so they rise and fade independently at each rim.
+      for (const side of [-1, 1]) {
+        const rise = (t * (1.2 + (i % 5) * 0.13) + i * 0.38 + (side + 1) / 4) % 1
+        c.globalAlpha = Math.sin(rise * Math.PI)
+        c.fillStyle = side < 0 ? '#fffef2' : '#ffeb83'
+        c.beginPath()
+        c.arc(x + side * (1.5 + rise), y - rise * 14, side < 0 ? 1.6 : 1.1, 0, Math.PI * 2)
+        c.fill()
+        c.stroke()
+      }
+    }
+  }
+  c.restore()
+}
+
 // Different blocking for each performer, with pauses and turns between walks.
 // Waypoints are offsets from the interview position, followed by facing and hold.
 const routines: number[][][] = [
@@ -224,13 +264,14 @@ const actor = (x: number, y: number): Actor => ({ x, y, face: 0, steps: 0, walki
 export class Stage {
   private c: CanvasRenderingContext2D
   private backdrop = document.createElement('canvas')
+  private lighting = document.createElement('canvas')
   private backgroundReady = false
   private shadows = new Map<ObjectArt, ReturnType<typeof ground>>()
   private hero = actor(591, 551)
-  private guest = actor(745, 422)
-  private pause = 1
-  private waypoint = 0
+  private nextFootfall = 0
+  private guests: { id: number; actor: Actor; pause: number; waypoint: number }[] = []
   private path: Point[] = []
+  private destination?: { point: Point; age: number; opacity: number }
   private pending?: Target
   private pose = 0
   private t = 0
@@ -239,7 +280,7 @@ export class Stage {
   private room = -1
   private windows: ReturnType<typeof roomWindows> = []
   private rats: ReturnType<typeof cellarRats> = []
-  private id = -1
+  private current?: Run
   keys = new Set<string>()
   hover = -1
   markers: Target[] = []
@@ -247,6 +288,8 @@ export class Stage {
     this.c = canvas.getContext('2d')!
     this.backdrop.width = canvas.width
     this.backdrop.height = canvas.height
+    this.lighting.width = 1100
+    this.lighting.height = 600
     this.sound = sound
     this.select = select
   }
@@ -254,11 +297,15 @@ export class Stage {
     this.keys.clear()
     this.pending = undefined
     this.path = []
+    this.destination = undefined
     this.pose = 0
     this.hero.walking = false
+    this.nextFootfall = this.hero.steps
   }
   sync(s: Run) {
-    if (this.room !== s.room) {
+    const entering = this.room !== s.room || this.current !== s
+    if (entering) {
+      this.current = s
       this.hero = actor(591, 547)
       this.room = s.room
       this.windows = roomWindows(rooms[s.room].id)
@@ -267,13 +314,17 @@ export class Stage {
       this.cancel()
       this.hover = -1
     }
-    if (this.id !== present(s, s.room)) {
-      this.id = present(s, s.room)
-      this.guest = actor(745, 422)
-      this.waypoint = 0
-      this.pause = 1.5
-    }
-    this.markers = targets(s, this.guest)
+    this.guests = occupants(s, s.room).map((id, i) => {
+      const existing = !entering && this.guests.find((g) => g.id === id)
+      if (existing) return existing
+      const { x, y } = places[i]
+      return { id, actor: actor(x, entering ? y : 569), pause: entering ? 1.5 : 0, waypoint: 0 }
+    })
+    this.hover = -1
+    this.markers = targets(
+      s,
+      this.guests.map((g) => g.actor),
+    )
   }
   go(p: Point, item?: Target) {
     if (this.pose) return
@@ -285,6 +336,8 @@ export class Stage {
       destination = { x: item.x + offset, y: item.y + (item.kind === 'ask' ? 18 : 55) }
     }
     this.path = route(this.room, this.hero, destination)
+    const point = this.path.at(-1)
+    this.destination = point && { point, age: 0, opacity: 1 }
   }
   hit(p: Point) {
     return hitTarget(this.markers, p)
@@ -304,10 +357,8 @@ export class Stage {
     return d <= amount
   }
   private update(dt: number) {
-    const a = this.hero,
-      b = this.guest,
-      g = this.id
-    a.walking = b.walking = false
+    const a = this.hero
+    a.walking = false
     if (this.pose > 0) {
       const old = this.pose
       this.pose = Math.max(0, this.pose - dt)
@@ -324,6 +375,7 @@ export class Stage {
       y = pressed('s') - pressed('w')
     if (x || y) {
       this.path = []
+      this.destination = undefined
       this.pending = undefined
       const travel = 185 * dt
       const speed = travel / Math.hypot(x, y)
@@ -349,18 +401,24 @@ export class Stage {
         this.pose = 0.94
       }
     }
-    if (this.pending?.kind === 'ask' || this.hover === 4) {
-      b.face = direction(a.x - b.x, a.y - b.y)
-      return
-    }
-    const sequence = routines[g]
-    const [dx, dy, face, hold] = sequence[this.waypoint]
-    if (this.pause > 0) this.pause -= dt
-    else if (this.move(b, { x: 745 + dx, y: 422 + dy }, 70 * cast[g].gait * dt)) {
-      b.face = face
-      this.pause = hold
-      this.waypoint = (this.waypoint + 1) % sequence.length
-    }
+    this.guests.forEach((guest, i) => {
+      const { id, actor: b } = guest
+      b.walking = false
+      if ((this.pending?.kind === 'ask' && this.pending.id === id) || this.hover === i + 4) {
+        b.face = direction(a.x - b.x, a.y - b.y)
+        return
+      }
+      const sequence = routines[id]
+      const [dx, dy, face, hold] = sequence[guest.waypoint]
+      const spot = places[i]
+      const to = { x: spot.x + dx * (i === 0 ? 1 : 0.55), y: spot.y + dy }
+      if (guest.pause > 0) guest.pause -= dt
+      else if (this.move(b, to, 70 * cast[id].gait * dt)) {
+        b.face = face
+        guest.pause = hold
+        guest.waypoint = (guest.waypoint + 1) % sequence.length
+      }
+    })
   }
   private glow(x: number, y: number, r: number, color: string) {
     const c = this.c,
@@ -417,6 +475,7 @@ export class Stage {
     shade.addColorStop(1, '#07040b00')
     c.fillStyle = shade
     c.fillRect(0, 211, 1100, 130)
+    lightRoom(c, this.lighting.getContext('2d')!, r.id, this.windows)
     this.backgroundReady = !!(ready && rug.complete && rug.naturalWidth)
   }
   private shadow(x: number, y: number, w: number) {
@@ -442,7 +501,9 @@ export class Stage {
       c.restore()
       return
     }
-    let frame = a.face, width = h, shift = 0
+    let frame = a.face,
+      width = h,
+      shift = 0
     if (dead) frame = 16
     else if (g === -1) {
       if (frame % 2) frame = 4 - frame
@@ -474,14 +535,23 @@ export class Stage {
     if (playing) {
       this.t += dt
       this.update(dt)
+      if (this.destination) {
+        this.destination.age += dt
+        if (!this.path.length) {
+          this.destination.opacity -= dt / 0.28
+          if (!motion || this.destination.opacity <= 0) this.destination = undefined
+        }
+      }
     }
     if (!this.backgroundReady) this.base()
     const t = motion ? this.t : 0
     c.setTransform(1.5, 0, 0, 1.5, 0, 0)
     c.drawImage(this.backdrop, 0, 0, 1100, 600)
     drawRain(c, this.windows, t, motion)
-    for (const { center } of this.windows) this.glow(center, 166, 185, '#73ceff1c')
-    for (const x of [110, 550, 990]) this.glow(x, 302, 324, '#ffb95138')
+    if (this.destination) {
+      const { point, age, opacity } = this.destination
+      drawDestination(c, point.x, point.y, motion ? age : 0, opacity)
+    }
     const drawables: { y: number; paint: () => void }[] = []
     if (motion) {
       for (const rat of this.rats) {
@@ -517,9 +587,11 @@ export class Stage {
             p.h,
           )
           c.restore()
-          if (['stove', 'fire'].includes(p.sound))
-            this.glow(p.x, p.y - 32, 179 + 13 * Math.sin(t * 9), '#ff7d144f')
-          if (p.sound === 'fountain') this.glow(p.x, p.y - 91, 116, '#82fff631')
+          if (motion && p.path.endsWith('/champagne-tower.png')) drawChampagne(c, p, lift, t)
+          if (p.sound === 'stove' || p.sound === 'fire') {
+            const flicker = Math.sin(t * 9) + 0.5 * Math.sin(t * 17)
+            this.glow(p.x, p.y - 50, 153 + 13 * flicker, '#ff811446')
+          }
           if (p.sound === 'music') {
             c.fillStyle = '#fff0a2'
             c.font = '24px Georgia'
@@ -528,42 +600,34 @@ export class Stage {
         },
       })
     })
-    const npc = this.markers[4]
-    npc.x = this.guest.x
-    npc.y = this.guest.y
-    npc.top = npc.y - 151
-    if (s.scene === s.room)
-      drawables.push({ y: 433, paint: () => this.person(s.victim, actor(473, 433), true) })
-    drawables.push(
-      { y: this.guest.y, paint: () => this.person(this.id, this.guest) },
-      { y: this.hero.y, paint: () => this.person(-1, this.hero) },
-    )
+    this.guests.forEach(({ id, actor: a }, i) => {
+      const npc = this.markers[i + 4]
+      npc.x = a.x
+      npc.y = a.y
+      npc.top = a.y - 151
+      drawables.push({ y: a.y, paint: () => this.person(id, a) })
+    })
+    const body = this.markers.find((m) => m.kind === 'body')
+    if (body) drawables.push({ y: body.y, paint: () => this.person(body.id, actor(body.x, body.y), true) })
+    drawables.push({ y: this.hero.y, paint: () => this.person(-1, this.hero) })
     drawables.sort((a, b) => a.y - b.y).forEach((d) => d.paint())
-    for (const x of [91, 1009]) {
+    for (const x of fixtureCenters) {
       const img = art('lighting/' + r.id + '-ceiling-' + r.light + '.png')
       if (img.naturalWidth) {
         const w = (img.width / img.height) * 109
         c.drawImage(img, x - w / 2, -9, w, 109)
       }
-      this.glow(x, 76, 144 + Math.sin(t * 3) * 6, '#ffc85b89')
     }
-    const shade = c.createRadialGradient(550, 310, 209, 550, 310, 627)
-    shade.addColorStop(0, '#07061400')
-    shade.addColorStop(1, '#010811a0')
-    c.fillStyle = shade
-    c.fillRect(0, 0, 1100, 600)
-    if (this.path.length) {
-      const p = this.path.at(-1)!
-      c.strokeStyle = '#f6d99f'
-      c.beginPath()
-      c.ellipse(p.x, p.y, 15, 6, 0, 0, 7)
-      c.stroke()
-    }
+    c.drawImage(this.lighting, 0, 0)
     if (playing)
       for (let i = 0; i < 48; i++) {
         c.fillStyle = 'rgba(255,227,151,' + (0.22 + 0.19 * Math.sin(i + t)) + ')'
         c.fillRect((i * 229 + Math.cos(i + t * 0.6) * 16) % 1100, 600 - ((i * 167 + t * 9) % 600), 2, 2)
       }
-    this.sound.tick(s.room, this.hero, playing && this.hero.walking, dt)
+    const walking = playing && this.hero.walking
+    const footfall = walking && this.hero.steps >= this.nextFootfall
+    if (!walking) this.nextFootfall = this.hero.steps
+    else if (footfall) this.nextFootfall += stride / 2
+    this.sound.tick(s.room, this.hero, footfall, dt)
   }
 }

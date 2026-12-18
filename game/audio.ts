@@ -15,9 +15,14 @@ export const files: Record<string, string> = {
   found: 'discovery.mp3',
   end: 'chord.mp3',
 }
+// Start just before each heel strike in footsteps.mp3, skipping its quiet lead-in.
+const stepOffsets = [0.59, 1.22, 1.77, 2.36, 2.97, 3.51]
+
 export class Sound {
   private ctx?: AudioContext
   private master?: GainNode
+  private steps?: AudioBuffer
+  private stepIndex = 0
   private loops = new Map<string, HTMLAudioElement>()
   private oneShots = new Set<HTMLAudioElement>()
   private next = 0
@@ -32,8 +37,32 @@ export class Sound {
       this.master = this.ctx.createGain()
       this.master.connect(this.ctx.destination)
       this.update()
+      void this.loadSteps(this.ctx)
     }
     if (this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {})
+  }
+  private async loadSteps(ctx: AudioContext) {
+    try {
+      const response = await fetch('./assets/audio/' + files.steps)
+      this.steps = await ctx.decodeAudioData(await response.arrayBuffer())
+    } catch (error) {
+      console.warn('Could not load footsteps', error)
+    }
+  }
+  private footstep() {
+    const c = this.ctx
+    if (!c || !this.master || !this.steps || !this.gain()) return
+    const source = c.createBufferSource()
+    source.buffer = this.steps
+    const gain = c.createGain()
+    const t = c.currentTime
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(1.35, t + 0.005)
+    gain.gain.setValueAtTime(1.35, t + 0.18)
+    gain.gain.linearRampToValueAtTime(0, t + 0.3)
+    source.connect(gain).connect(this.master)
+    source.start(t, stepOffsets[this.stepIndex], 0.3)
+    this.stepIndex = (this.stepIndex + 1) % stepOffsets.length
   }
   private gain() {
     return this.prefs.mute || document.hidden ? 0 : this.prefs.effects / 100
@@ -134,13 +163,13 @@ export class Sound {
       a.volume = 0
     } else if (a.paused && volume > 0) this.play(a)
   }
-  tick(room: number, player: Point, walking: boolean, dt: number) {
+  tick(room: number, player: Point, footfall: boolean, dt: number) {
     if (!this.ctx || document.hidden || this.prefs.mute) return
+    if (footfall) this.footstep()
     const active = rooms[room],
       gain = this.gain()
     const levels: Record<string, number> = {
       rain: gain * (room === 2 ? 0.24 : 0.095),
-      steps: walking ? 0.26 * gain : 0,
       theme: this.prefs.mute ? 0 : (this.prefs.music / 100) * (room === 5 ? 0.09 : 0.34),
     }
     if (room !== this.room) {

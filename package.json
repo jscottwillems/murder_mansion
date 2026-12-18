@@ -14,14 +14,15 @@
     "preview": "vite preview --configLoader native"
   },
   "dependencies": {
-    "@fontsource/cinzel-decorative": "^5.2.0",
+    "@fontsource/bodoni-moda": "^5.3.1",
     "@fontsource/cinzel": "^5.2.0",
+    "@fontsource/cinzel-decorative": "^5.2.0",
     "@fontsource/source-sans-3": "^5.2.0",
     "lucide": "^0.468.0"
   },
   "devDependencies": {
-    "sharp": "^0.34.5",
     "prettier": "^3.6.2",
+    "sharp": "^0.34.5",
     "typescript": "~5.9.3",
     "vite": "^7.3.8"
   }

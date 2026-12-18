@@ -11,7 +11,7 @@ import { files, Sound } from './audio.ts'
 test('Learning a lead never changes a search marker or names the furnishing in the HUD', () => {
   for (const mode of [0, 1, 2]) {
     const s = generate(54, mode, 0)
-    const pins = () => targets(s, { x: 745, y: 422 }).filter((m) => m.kind === 'search')
+    const pins = () => targets(s).filter((m) => m.kind === 'search')
     for (const [i, spot] of s.spots.entries()) {
       s.room = Math.floor(spot / 4)
       const before = pins()
@@ -36,7 +36,7 @@ test('A guest in front of a furnishing can be questioned without searching it', 
   const s = generate(12, 0, 0)
   s.room = rooms.findIndex((r) => r.name === 'Dining Hall')
   const table = rooms[s.room].items.find((p) => p.name === 'Banquet table')
-  const markers = targets(s, { x: table.x, y: table.y + 105 })
+  const markers = targets(s, [{ x: table.x, y: table.y + 105 }])
   const p = { x: table.x, y: table.y - 46 }
   assert.equal(markers[hitTarget(markers, p)].kind, 'ask')
   assert.equal(markers[hitTarget(markers, { ...p, x: p.x + 85 })].name, 'Banquet table')
@@ -85,7 +85,7 @@ test('Interrogations, confession, archive and progression survive a save round t
   assert.equal(rank(result.next.xp), 1)
   assert.deepEqual([0, 80, 210, 390, 620].map(rank), [0, 1, 2, 3, 4])
 })
-test('Fountain gets louder nearby and fades away on exit. Muting stops all loops', () => {
+function setupAudio(t) {
   for (const file of Object.values(files)) assert.ok(existsSync('public/assets/audio/' + file))
   const clips = new Map()
   globalThis.document = { hidden: false }
@@ -102,15 +102,60 @@ test('Fountain gets louder nearby and fades away on exit. Muting stops all loops
     }
   }
   globalThis.window = globalThis
+  const buffer = {}
+  const steps = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, './assets/audio/footsteps.mp3')
+    return { arrayBuffer: async () => new ArrayBuffer(0) }
+  })
   globalThis.AudioContext = class {
     currentTime = 0
+    async decodeAudioData() {
+      return buffer
+    }
+    createBufferSource() {
+      return {
+        connect: (node) => node,
+        start(time, offset, duration) {
+          assert.equal(this.buffer, buffer)
+          steps.push({ time, offset, duration })
+        },
+      }
+    }
     createGain() {
-      return { connect() {}, gain: { value: 0 } }
+      return { connect() {}, gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} } }
     }
   }
   const prefs = { effects: 85, music: 50, mute: false }
   const mixer = new Sound(prefs)
   mixer.start()
+  return { mixer, prefs, clips, steps }
+}
+test('Footfalls play distinct short samples immediately and respect effects and mute', async (t) => {
+  const { mixer, prefs, steps } = setupAudio(t)
+  await new Promise((resolve) => setImmediate(resolve))
+  const tick = (step) => mixer.tick(-1, { x: 0, y: 0 }, step, 1 / 60)
+  tick(true)
+  assert.equal(steps.length, 1)
+  assert.equal(steps[0].time, 0)
+  assert.ok(steps[0].offset > 0 && steps[0].duration <= 0.35)
+  tick(false)
+  prefs.effects = 0
+  mixer.update()
+  tick(true)
+  prefs.effects = 65
+  prefs.mute = true
+  mixer.update()
+  tick(true)
+  assert.equal(steps.length, 1)
+  prefs.mute = false
+  mixer.update()
+  tick(true)
+  assert.equal(steps.length, 2)
+  assert.notEqual(steps[0].offset, steps[1].offset)
+})
+test('Fountain gets louder nearby and fades away on exit. Muting stops all loops', (t) => {
+  const { mixer, prefs, clips } = setupAudio(t)
   const tick = (room, x, y) => {
     for (let i = 0; i < 100; i++) mixer.tick(room, { x, y }, false, 0.03)
   }

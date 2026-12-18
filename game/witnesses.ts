@@ -39,7 +39,7 @@ export const witnesses = {
       'A masked guest ran out of the {scene} asking for the car. I walked with them, explaining about the flood. They stopped to stow something {place}.',
     keyQuestion: 'Was the masked guest holding this key when you spoke about the car?',
     keyAnswer:
-      'They held it out to me. I thought they wanted me to start the Bentley, but I could feel the teeth through that bit of leather. Wrong shape altogether. They snatched it back.',
+      'They held it out to me. I thought they wanted me to start the Bentley, but the teeth stuck out past the leather. Wrong shape altogether. They snatched it back.',
     meeting:
       'During the game. {victim} wanted me to take two people for a drive without asking their names. I said I’d need Sir Edgar’s say-so. That was the end of it. I saw them tuck a folded slip {place}.',
     letterQuestion: 'Was the writer of this letter meant to be in the car?',

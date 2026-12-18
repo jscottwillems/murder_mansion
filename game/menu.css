@@ -1,0 +1,382 @@
+/* Title and pause share a single moving selection mark. */
+#home {
+  background:
+    linear-gradient(90deg, #030b13a6, #040c1585 32%, transparent 61%),
+    url('/assets/rookwood.webp') 56% center / cover no-repeat;
+  display: grid;
+  align-items: center;
+  isolation: isolate;
+  box-shadow: inset 0 0 10vmin #0008;
+  overflow-y: auto;
+}
+#menu {
+  width: min(46vw, 84dvh, 950px);
+  margin-left: 3vw;
+  padding-block: 5dvh;
+  text-align: center;
+  container-type: inline-size;
+  text-shadow: 0 3px 20px #02070d;
+}
+#home[inert] #menu {
+  visibility: hidden;
+}
+h1 {
+  font: 600 18.1cqw/0.93 var(--book);
+  letter-spacing: -0.021em;
+  color: #f8ecd4;
+  text-transform: uppercase;
+}
+h1 span {
+  display: block;
+}
+h1 span + span {
+  font-size: 0.914em;
+}
+.subtitle {
+  color: var(--gold);
+  font: 600 clamp(12px, 2.55cqw, 23px)/1.4 var(--type);
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2em;
+  margin: 3.5cqw auto 7.5cqw;
+}
+.subtitle::before,
+.subtitle::after {
+  content: '';
+  width: 10cqw;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+.choices {
+  gap: 0;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  font-size: clamp(21px, min(4.5cqw, 3.8dvh), 42px);
+}
+.choices button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  font: 400 1em/1.2 var(--book);
+  letter-spacing: 0;
+  color: #e6e0d4;
+  justify-content: start;
+  text-align: left;
+  padding: 0.37em 0.5em;
+  min-height: 44px;
+  text-shadow: 0 2px 8px #000;
+}
+.choices button::before {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  content: '';
+  width: 2.15em;
+  height: 0.75em;
+  background: url('./key.svg') no-repeat center / contain;
+  transform: translate(-0.5em, -44%);
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.2s;
+}
+.choices:not(.keyboard) button:hover,
+.choices:is(.keyboard, :not(:has(:hover))) button:focus-visible,
+.choices:not(:has(:hover, :focus-visible)) button:first-child {
+  color: var(--gold);
+}
+.choices:not(.keyboard) button:hover::before,
+.choices:is(.keyboard, :not(:has(:hover))) button:focus-visible::before,
+.choices:not(:has(:hover, :focus-visible)) button:first-child::before {
+  opacity: 1;
+  transform: translate(0, -44%);
+}
+.choices button:focus-visible {
+  outline: 1px dotted var(--gold);
+  outline-offset: -1px;
+}
+.still .choices button::before {
+  transition: none;
+}
+
+/* The title pages stay over the house. During play, dim the room behind them. */
+#veil.menu-view {
+  --page: clamp(535px, 49vw, 800px);
+  --gutter: clamp(32px, 6vw, 132px);
+  justify-items: start;
+  backdrop-filter: none;
+  background: linear-gradient(
+    90deg,
+    #060e15 0%,
+    #071119f5 calc(var(--page) - 8vw),
+    #071119d9 var(--page),
+    transparent calc(var(--page) + 20vw)
+  );
+}
+#veil.menu-view:has(.wide) {
+  --page: clamp(570px, 57vw, 900px);
+}
+#app:not(.still) #veil.menu-view:not([hidden]) {
+  animation: menu-enter 0.24s ease-out;
+}
+@keyframes menu-enter {
+  from {
+    opacity: 0.4;
+  }
+}
+#play:not([hidden]) + #veil.menu-view {
+  background-color: #03090f50;
+  backdrop-filter: blur(3px);
+}
+.menu-view .panel {
+  width: min(100vw, var(--page));
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  border: none;
+}
+.menu-view .modal {
+  max-height: 80dvh;
+  padding: 1rem 1.25rem 1rem var(--gutter);
+  color: #e0dfd8;
+  font-size: clamp(17px, 1.33vw, 21px);
+  line-height: 1.45;
+}
+.menu-view .kicker {
+  padding: 0;
+  letter-spacing: 0.18em;
+  color: var(--gold);
+}
+.menu-view h2 {
+  margin: 0.15em 0 0.4em;
+  font-size: clamp(42px, min(4.6vw, 7.5dvh), 78px);
+  letter-spacing: -0.035em;
+}
+.menu-view .rule {
+  display: none;
+}
+.menu-view .back {
+  position: fixed;
+  left: var(--gutter);
+  top: max(0px, 5dvh - 22px);
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font: 600 13px 'Source Sans 3';
+}
+.menu-view .back:hover {
+  color: white;
+}
+.menu-view .back svg {
+  width: 20px;
+  height: 20px;
+}
+.menu-view .primary {
+  min-width: 10em;
+  flex-direction: row-reverse;
+  gap: 1.4em;
+}
+[data-panel='pause'] .choices {
+  margin: 0;
+  font-size: clamp(21px, 3.7dvh, 33px);
+}
+[data-panel='pause'] .choices button {
+  padding-left: 0;
+}
+[data-panel='pause'] .choices button::before {
+  right: calc(100% + 0.55em);
+}
+[data-panel='pause'] .modal {
+  padding-left: max(var(--gutter), 100px);
+}
+.mode-info {
+  margin: 1em 0 1.4em;
+  color: #cbcfcf;
+}
+.mode-info strong {
+  display: block;
+  margin-bottom: 0.25em;
+}
+.instructions {
+  padding: 0 0 0 1.8em;
+  margin: 0;
+  list-style: upper-roman;
+}
+.instructions li {
+  padding-left: 0.65em;
+  margin: 1em 0;
+}
+.instructions li::marker {
+  font: 400 1.1em var(--book);
+  color: var(--gold);
+}
+.instructions strong {
+  display: block;
+  font: 600 1.22em var(--book);
+  color: var(--ivory);
+  margin-bottom: 0.15em;
+}
+.menu-view .stats {
+  text-align: center;
+}
+.menu-view .entry:not(.gold) > svg {
+  color: #99a7aa;
+  width: 19px;
+  margin-inline: 4px;
+}
+.menu-view .wide .modal {
+  max-height: 84dvh;
+  line-height: 1.35;
+}
+@media (max-height: 780px) {
+  .menu-view .wide .modal {
+    font-size: 16px;
+    padding-block: 6px;
+  }
+  .menu-view .wide h2 {
+    font-size: 42px;
+  }
+  .menu-view .entry {
+    padding-block: 8px;
+  }
+  .instructions li {
+    margin: 0.75em 0;
+  }
+}
+.menu-view .entry {
+  font-size: 0.95em;
+}
+.menu-view .entry strong {
+  color: var(--ivory);
+}
+.menu-view .entry:not(.gold) {
+  color: #bfc4c5;
+}
+.menu-view .entry.current {
+  background: none;
+}
+.preferences button {
+  width: 100%;
+  padding: 0.65em 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+  justify-content: space-between;
+  font: inherit;
+  letter-spacing: 0;
+  color: inherit;
+}
+.preferences button:hover {
+  color: var(--gold);
+}
+.preferences button::after {
+  content: '';
+  width: 0.85em;
+  height: 0.85em;
+  border: 1px solid var(--gold);
+  margin-right: 0.15em;
+}
+.preferences button.chosen::after {
+  background: var(--gold);
+  box-shadow: inset 0 0 0 3px #071119;
+}
+@media (max-aspect-ratio: 6/5) {
+  #home {
+    background-position: 73% center;
+    background-image:
+      linear-gradient(0deg, #040c14ed, #040c14a6 52%, #040c1411), url('/assets/rookwood.webp');
+    align-items: end;
+  }
+  #menu {
+    width: min(94vw, 64dvh);
+    margin-inline: auto;
+    padding-bottom: 9dvh;
+  }
+  .subtitle {
+    margin-block: 4cqw 8cqw;
+  }
+  .choices {
+    font-size: clamp(22px, 5cqw, 32px);
+  }
+  .choices button {
+    min-height: 48px;
+  }
+}
+@media (max-width: 760px) {
+  #veil.menu-view,
+  #veil.menu-view:has(.wide) {
+    --page: 100vw;
+    --gutter: 6vw;
+  }
+  .menu-view .modal {
+    padding-right: var(--gutter);
+    font-size: 16px;
+  }
+  [data-panel='pause'] .modal {
+    padding-left: 74px;
+  }
+  [data-panel='pause'] .choices {
+    font-size: 20px;
+  }
+}
+@media (max-height: 580px) {
+  #menu {
+    padding-block: 3dvh;
+  }
+  .choices button {
+    padding-block: 0.2em;
+  }
+  .choices {
+    font-size: clamp(17px, 4.4dvh, 22px);
+  }
+  .subtitle {
+    margin-block: 1.5dvh 3dvh;
+    font-size: 10px;
+  }
+  .menu-view .modal,
+  .menu-view .wide .modal {
+    max-height: calc(100dvh - 75px);
+    padding-block: 6px;
+  }
+  .menu-view .panel {
+    margin-top: 35px;
+  }
+  .menu-view h2,
+  .menu-view .wide h2 {
+    font-size: 34px;
+  }
+}
+@media (max-height: 580px) and (min-aspect-ratio: 6/5) {
+  #menu {
+    width: min(50vw, 78dvh);
+  }
+  .choices button {
+    min-height: 35px;
+  }
+}
+@media (max-height: 580px) and (max-aspect-ratio: 6/5) {
+  .choices button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 380px) {
+  .subtitle {
+    letter-spacing: 0.18em;
+    gap: 0.8em;
+  }
+  .menu-view .modes button {
+    font-size: 14px;
+    padding-inline: 3px;
+  }
+}

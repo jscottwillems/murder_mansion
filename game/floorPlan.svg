@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" preserveAspectRatio="none"
+     fill="none" stroke="#4e351e" stroke-width="1.35" aria-hidden="true">
+  <defs>
+    <pattern id="tiles" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path fill="#e7cd99" stroke="none" d="M0 0h16v16H0z"/>
+      <path stroke="#805932" stroke-width=".6" d="M0 8L8 0l8 8-8 8z"/>
+      <path fill="#896640" stroke="none" d="M6 0h4L8 2zM6 16h4l-2-2zM0 6v4l2-2zM16 6v4l-2-2z"/>
+    </pattern>
+    <pattern id="steps" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#ecd4a5" stroke="none" d="M0 0h6v6H0z"/>
+      <path d="M0 1h6"/>
+    </pattern>
+    <g id="sash" fill="#f6e2b6">
+      <path d="M-21-5h42V5h-42z"/>
+      <path d="M-21 0h42M0-5V5M-24-6h48M-24 6h48"/>
+    </g>
+    <g id="door">
+      <path d="M-14-5h28V5h-28" fill="#ffedc4" stroke="none"/>
+      <g style="display:var(--door-swing, inline)">
+        <path d="M-14-6v34h2V0M14-6V6"/>
+        <path stroke-width="1" d="M-13 28A27 27 0 0 0 14 1"/>
+      </g>
+    </g>
+    <g id="doubleDoor">
+      <use href="#door" transform="translate(-14)"/>
+      <use href="#door" transform="translate(14) scale(-1 1)"/>
+    </g>
+    <g id="post" fill="#e0c798">
+      <path d="M-7-7H7V7H-7z"/>
+      <circle r="5" stroke-width="2.5"/>
+    </g>
+    <g id="shrub" stroke-width="1.1" stroke-linejoin="round">
+      <path fill="#694722" opacity=".34" d="M-9 17Q-22 2-7-9T17 2Q23 25-9 17"/>
+      <path fill="#b0a06c" d="M-12-11q1-6 6-4 6-6 9 0 6-3 8 2 7 2 4 7 8 8 1 11 2 5-4 6 0 6-6 4-3 6-9 1-6 4-7-3-9-2-6-8-6-6 0-10-3-4 4-6z"/>
+      <path d="M-14 0l6 2-3 2 6 4-1 3 8-2 2 4 4-5 4 1-1-5 4-2M-12-7l5 1-2-3 5 1 4-5M-4 2L8-7M-2-6l4 9 3 2M2-2l6 1M-6-1l4 1" opacity=".8"/>
+    </g>
+    <g id="planting">
+      <use href="#shrub" transform="translate(-16 20) scale(.55)"/>
+      <use href="#shrub" transform="translate(22 -9) scale(.68)"/>
+      <use href="#shrub" transform="rotate(55) scale(1.24)"/>
+      <use href="#shrub" transform="translate(12 20) scale(.57)"/>
+    </g>
+    <g id="needle">
+      <path d="M0-44L7 0H-7z" fill="#f7e4b5"/>
+      <path d="M0-44L7 0H0z" fill="#492b16"/>
+    </g>
+    <g id="fireplace" fill="#d2b683">
+      <path d="M-24 0v13h48V0z"/>
+      <path d="M-18 0v8h36V0M-28 13h56v3h-56z"/>
+      <path d="M-11 1v6m5-6v6m6-6v6m6-6v6m5-6v6"/>
+    </g>
+    <g id="cask" fill="#ccab78">
+      <circle r="10"/><circle r="7.5"/>
+      <path d="M-6-4H6M-7 0H7M-6 4H6"/>
+    </g>
+    <g id="shelf" fill="#d2b783">
+      <path d="M0 0h14v118H0zM3 0v118M0 39h14M0 78h14M0 6h13M2 9h12M4 17l9 3M3 27h11M3 31h11M4 44h9M4 48h9M4 54h9M4 61l9-3M4 66h9M3 82h10M3 87h11M3 90h11M3 100l10 5M4 109h9M4 113h9"/>
+    </g>
+  </defs>
+
+  <!-- Plate border, compass rose and the gardens outside the walls. -->
+  <path stroke-width="2" d="M11 11H989V569H11z"/>
+  <path stroke-width=".9" d="M15 15H985V565H15z"/>
+  <path d="M20 20h57M20 20v57M980 20h-57M980 20v57M20 560h57M20 560v-57M980 560h-57M980 560v-57"/>
+  <g transform="translate(76 93)"><g class="compass">
+    <circle r="33" fill="#eaca91"/>
+    <circle r="30" stroke-dasharray="1 3" stroke-width="4"/>
+    <circle r="27"/>
+    <g transform="rotate(45) scale(.77)">
+      <use href="#needle"/><use href="#needle" transform="rotate(90)"/>
+      <use href="#needle" transform="rotate(180)"/><use href="#needle" transform="rotate(270)"/>
+    </g>
+    <use href="#needle"/><use href="#needle" transform="rotate(90)"/>
+    <use href="#needle" transform="rotate(180)"/><use href="#needle" transform="rotate(270)"/>
+    <circle r="5" fill="#8b291a"/>
+    <text y="-48" font-family="Georgia,serif" font-size="18" text-anchor="middle" fill="#4b3019" stroke="none">N</text>
+  </g></g>
+  <g opacity=".78">
+    <path d="M16 188h109V124M16 195h116V115M584 15v46h151V15M591 15v39h137V15M16 382h38v182M16 389h30v175M950 182h35M950 189h35M930 564v-82h55M937 564v-75h48"/>
+    <use href="#planting" transform="translate(99 164) scale(.86)"/>
+    <use href="#shrub" transform="translate(58 170) scale(.7)"/>
+    <use href="#planting" transform="translate(322 42) scale(.74)"/>
+    <use href="#shrub" transform="translate(160 42)"/>
+    <use href="#shrub" transform="translate(610 37) scale(.9)"/>
+    <use href="#shrub" transform="translate(661 37) scale(.9)"/>
+    <use href="#shrub" transform="translate(710 37) scale(.9)"/>
+    <use href="#shrub" transform="translate(963 134) scale(.84)"/>
+    <use href="#shrub" transform="translate(963 166) scale(.68)"/>
+    <use href="#shrub" transform="translate(35 405) scale(.75)"/>
+    <use href="#shrub" transform="translate(35 448) scale(.75)"/>
+    <use href="#planting" transform="translate(41 497) scale(.73) rotate(-70)"/>
+    <use href="#planting" transform="translate(957 519) scale(.8) rotate(65)"/>
+    <use href="#shrub" transform="translate(520 545) scale(.83)"/>
+    <use href="#shrub" transform="translate(721 545) scale(.83)"/>
+    <path d="M764 537h132v17H764zM769 542h122v7H769zM777 542l4 7 4-7m44 0 4 7 4-7m44 0 4 7 4-7"/>
+  </g>
+
+  <!-- Passage, west stair, front vestibule and stone steps. -->
+  <path fill="url(#tiles)" stroke-width="9" d="M74 366H694V514H552V410H74z"/>
+  <path d="M80 372h608v136H558V404H80z"/>
+  <g transform="translate(80 404) rotate(-90)">
+    <path fill="url(#steps)" d="M0 0h32v108H0z"/>
+    <path d="M16 0v91l-5-9m5 9 5-9" stroke-width="2"/>
+  </g>
+  <use href="#post" x="552" y="410"/><use href="#post" x="694" y="410"/>
+  <path fill="url(#steps)" d="M573 517h100v16h8v13H565v-13h8z"/>
+  <path d="M584 546v19M591 546v19M662 546v19M655 546v19M574 531h99M565 540h116"/>
+  <use href="#post" x="574" y="516"/><use href="#post" x="672" y="516"/>
+  <use href="#doubleDoor" transform="translate(623 514) scale(1 -1)"/>
+  <g transform="translate(623 454)"><g class="medallion">
+    <circle r="25" fill="#fbe7bb"/><circle r="21"/>
+    <path fill="#976f41" d="M0-20l4 16 16 4-16 4-4 16-4-16-16-4 16-4z"/>
+  </g></g>
+
+  <!-- Exterior glazing and doors between rooms. -->
+  <use href="#sash" x="240" y="54"/>
+  <use href="#sash" transform="translate(140 142) rotate(90)"/>
+  <use href="#sash" transform="translate(369 61) rotate(-45) scale(1.35 1)"/>
+  <use href="#sash" x="424" y="33"/><use href="#sash" x="476" y="33"/>
+  <use href="#sash" transform="translate(531 61) rotate(45) scale(1.35 1)"/>
+  <use href="#sash" x="613" y="76"/><use href="#sash" x="697" y="76"/>
+  <use href="#sash" x="790" y="54"/><use href="#sash" x="900" y="54"/>
+  <use href="#sash" transform="translate(940 128) rotate(90)"/>
+  <use href="#sash" transform="translate(54 285) rotate(90)"/>
+  <use href="#sash" x="99" y="212"/>
+  <use href="#sash" transform="translate(940 286) rotate(45)"/>
+  <use href="#sash" transform="translate(964 339) rotate(90)"/>
+  <use href="#sash" transform="translate(964 391) rotate(90)"/>
+  <use href="#sash" transform="translate(940 444) rotate(-45)"/>
+  <use href="#sash" x="750" y="522"/><use href="#sash" x="862" y="522"/>
+  <use href="#sash" transform="translate(417 548) scale(1.6 1)"/>
+
+  <use href="#door" transform="translate(306 212) scale(1 -1)"/>
+  <use href="#doubleDoor" x="450" y="212"/>
+  <use href="#door" transform="translate(636 212) scale(1 -1)"/>
+  <use href="#door" transform="translate(750 178) rotate(-90)"/>
+  <use href="#door" x="789" y="212"/>
+  <use href="#door" transform="translate(282 256) rotate(90)"/>
+  <use href="#door" transform="translate(240 366) scale(1 -1)"/>
+  <use href="#door" x="240" y="410"/>
+  <use href="#doubleDoor" transform="translate(408 366) scale(1 -1)"/>
+  <use href="#doubleDoor" transform="translate(621 366) scale(1 -1)"/>
+  <use href="#doubleDoor" transform="translate(694 290) rotate(-90)"/>
+  <use href="#door" transform="translate(694 388) rotate(-90)"/>
+  <use href="#doubleDoor" transform="translate(417 410) scale(1 -1)"/>
+  <use href="#door" transform="translate(552 462) rotate(90)"/>
+
+  <!-- Fittings at the edges leave the middle of each room clear for the case notes. -->
+  <g class="furniture" opacity=".72">
+    <use href="#fireplace" x="240" y="54"/>
+    <path fill="#d6b887" d="M148 84h51v19h-51zM151 87h45v13h-45zM164 104v6q10 6 20 0v-6z"/>
+    <use href="#shrub" transform="translate(320 97) scale(.62)"/>
+    <path stroke-width="3" d="M351 198V95l51-51h96l51 51v103"/>
+    <use href="#planting" transform="translate(371 172) scale(.48)"/>
+    <use href="#planting" transform="translate(529 172) scale(.5)"/>
+    <use href="#shrub" transform="translate(406 62) scale(.6)"/>
+    <use href="#shrub" transform="translate(494 62) scale(.6)"/>
+    <use href="#shelf" x="565" y="85"/>
+    <use href="#shelf" transform="translate(745 85) scale(-1 .55)"/>
+    <use href="#fireplace" x="655" y="76"/>
+    <path fill="#dcbf8d" d="M823 60h44v27h-44zM826 62h17v9h-17zM847 62h17v9h-17zM823 76h44"/>
+    <use href="#post" x="823" y="62"/><use href="#post" x="867" y="62"/>
+    <use href="#shrub" transform="translate(916 189) scale(.7)"/>
+    <path fill="#dfc392" d="M60 220h18v18h41v14H60zM168 218h62v19h-62z"/>
+    <circle cx="182" cy="227" r="6"/><circle cx="199" cy="227" r="5"/><circle cx="216" cy="227" r="6"/>
+    <path d="M297 232h122m62 0h193M297 346h78m65 0h150m62 0h22" stroke-width="3"/>
+    <use href="#post" x="310" y="232"/><use href="#post" x="386" y="232"/>
+    <use href="#post" x="516" y="232"/><use href="#post" x="592" y="232"/>
+    <use href="#post" x="666" y="232"/><use href="#post" x="310" y="346"/>
+    <use href="#post" x="516" y="346"/><use href="#post" x="666" y="346"/>
+    <path d="M712 256v-25h46m65 0h74v39l48 48v94l-48 48v43H712V410"/>
+    <path d="M717 256v-20h41m65 0h69v36l48 48v90l-48 48v40H717V410"/>
+    <use href="#post" x="715" y="234"/><use href="#post" x="894" y="234"/>
+    <use href="#post" x="715" y="500"/><use href="#post" x="894" y="500"/>
+    <use href="#post" x="942" y="319"/><use href="#post" x="942" y="411"/>
+    <path fill="#cda871" d="M840 256h44v48q-13 4-20-10t-24-12zM840 256h44v8h-44z"/>
+    <path d="M846 257v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6"/>
+    <use href="#planting" transform="translate(749 463) scale(.75)"/>
+    <use href="#cask" x="95" y="432"/><use href="#cask" x="118" y="432"/>
+    <use href="#cask" x="95" y="455"/><use href="#cask" x="95" y="524"/>
+    <use href="#cask" x="261" y="524"/><use href="#cask" x="238" y="524"/>
+    <use href="#cask" x="261" y="501"/>
+    <use href="#fireplace" transform="translate(282 466) rotate(-90)"/>
+    <path d="M308 417h52v13h-52zM312 420h44v7h-44zM478 417h52v13h-52zM482 420h44v7h-44z"/>
+  </g>
+</svg>

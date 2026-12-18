@@ -1,4 +1,6 @@
 import { observations } from './observations.ts'
+import { advanceNight, dawn, deathOf, locate, startNight } from './night.ts'
+export { locate } from './night.ts'
 import { rooms, furnishing, roomOf } from './house.ts'
 import { voices } from './voices.ts'
 import { keepsakes } from './keepsakes.ts'
@@ -56,7 +58,8 @@ export const motives = [
     'She’s only nine. You know what her father will do if he finds her. Tell that newspaper where she lives and I’ll kill you.',
   ],
 ] as const
-export const labels = ['Glove lining', 'Stair key', 'Wax seal']
+export const labels = ['Leather glove', 'Brass stair key', 'Sealed letter']
+// Each pair is a column of evidence.png, ordered top to bottom.
 const pairs = [
   ['Blue satin', 'Black wool'],
   ['North stair', 'West stair'],
@@ -80,7 +83,7 @@ export const ranks = [
     'Superintendent',
     390,
     'Express mode',
-    'Solve a case in ten actions, with the same clues as Professional mode.',
+    'Take on longer searches and interviews with the same clues as Professional mode.',
   ],
   [
     'Commissioner',
@@ -90,7 +93,13 @@ export const ranks = [
   ],
 ] as const
 export const modes = ['Standard', 'Professional', 'Express']
-export const minutes = [20, 30, 36]
+// A typical trail (body, two statements, three searches) takes 115, 175 or 210 minutes.
+export const costs = [
+  { body: 25, search: 20, ask: 15, press: 10, confront: 30 },
+  { body: 35, search: 30, ask: 25, press: 15, confront: 40 },
+  { body: 45, search: 35, ask: 30, press: 20, confront: 50 },
+]
+export type TimedAction = keyof (typeof costs)[number]
 export const rank = (xp: number) => ranks.filter((r) => xp >= r[1]).length - 1
 export type Profile = {
   xp: number
@@ -137,6 +146,7 @@ export function generate(seed: number, mode: number, level: number) {
     mode,
     level,
     order,
+    night: startNight(order, seed),
     victim,
     killer,
     scene,
@@ -166,16 +176,25 @@ export function generate(seed: number, mode: number, level: number) {
 export type Run = ReturnType<typeof generate>
 export const evidence = (s: Run) => s.spots.map((p) => s.searched.includes(p))
 export const documents = (s: Run) => s.pages.filter((p) => s.searched.includes(p))
-export const present = (s: Run, r: number) => s.order[(r + Math.floor(s.elapsed / 120) * 2) % 9]
-export const locate = (s: Run, g: number) => rooms.findIndex((_, i) => present(s, i) === g)
 export const time = (s: Run, offset = 0) => {
   const elapsed = s.elapsed + offset
   return (Math.floor(elapsed / 60) || 12) + ':' + String(elapsed % 60).padStart(2, '0') + ' AM'
 }
 export const known = (s: Run, i: number) =>
-  i === 0 ? s.body : s.asked.includes(s.witnesses[i - 1]) || (s.body && i === 1 && s.level >= 4)
-export const price = (s: Run, talk = false) =>
-  talk && s.level >= 2 && s.asked.length < 2 ? 0 : minutes[s.mode]
+  i === 0
+    ? s.body
+    : s.asked.includes(s.witnesses[i - 1]) ||
+      !!deathOf(s, s.witnesses[i - 1])?.examined ||
+      (s.body && i === 1 && s.level >= 4)
+export function price(s: Run, kind: TimedAction | FreeQuestion, id: number) {
+  if (kind === 'ask' && s.level >= 2 && s.asked.length < 2) return 0
+  if (kind === 'body' && deathOf(s, id)) return 0
+  const rates: Partial<Record<TimedAction | FreeQuestion, number>> = costs[s.mode]
+  const adjustment = kind === 'search' ? furnishing(id).searchAdjustment ?? 0 : 0
+  const duration = (rates[kind] ?? 0) + adjustment
+  // A last action can use the remaining minutes, even on saves made with older rates.
+  return Math.min(duration, dawn - s.elapsed)
+}
 export const guestName = (i: number) => cast[i].name
 const hidingPlace = (s: Run, p: number) =>
   s.mode ? observations[p][0] : observations[p][2] + ' ' + furnishing(p).name.toLowerCase()
@@ -189,10 +208,10 @@ export function lead(s: Run, i: number) {
   }
   if (!s.body) return 'Examine the body · ' + rooms[s.scene].name
   const g = s.witnesses[i - 1]
-  return 'Question ' + guestName(g) + ' · ' + rooms[locate(s, g)].name
+  return (deathOf(s, g) ? 'Examine ' : 'Question ') + guestName(g) + ' · ' + rooms[locate(s, g)].name
 }
 export function objective(s: Run) {
-  if (s.elapsed >= 360) return 'Review your notes and make your accusation.'
+  if (s.elapsed >= dawn) return 'Review your notes and make your accusation.'
   if (!s.body) return 'Examine the body · ' + rooms[s.scene].name
   if (s.mode === 0) return 'Who killed ' + guestName(s.victim) + '?'
   const missing = evidence(s).indexOf(false)
@@ -200,9 +219,56 @@ export function objective(s: Run) {
   return known(s, missing) ? 'Investigate the ' + roomOf(s.spots[missing]) : lead(s, missing)
 }
 export function interviewNote(s: Run) {
-  if (s.mode !== 0 || !s.body || s.elapsed >= 360) return ''
-  const names = s.witnesses.filter((g) => !s.asked.includes(g)).map(guestName)
-  return names.length ? 'Interview ' + names.join(' and ') + '.' : ''
+  if (s.mode !== 0 || !s.body || s.elapsed >= dawn) return ''
+  const pending = s.witnesses.filter((g) => !s.asked.includes(g))
+  const names = pending.filter((g) => !deathOf(s, g)).map(guestName)
+  const lost = pending.filter((g) => deathOf(s, g)?.examined === false).map(guestName)
+  return [
+    names.length ? 'Interview ' + names.join(' and ') + '.' : '',
+    lost.length ? 'Examine the belongings of ' + lost.join(' and ') + '.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+const scenes: Record<string, string> = {
+  study: 'One hand is still closed around the corner of the hearth rug. A dark line runs across the throat.',
+  gallery:
+    'The dust on the floor shows two long scuff marks from the heels. A cord has left a fine groove around the neck.',
+  conservatory:
+    'Water from the fountain has splashed across the face. Beneath the chin you find the mark of a cord.',
+  kitchen: 'A floury thumbprint marks the collar. Someone has pulled a thin cord tight around the throat.',
+  dining:
+    'A broken wine glass lies by the outstretched hand. There are no cuts. A thin red line circles the throat.',
+  ballroom: 'A loose length of cord lies in a coil by the shoulder. It fits the mark on the throat.',
+  cellar:
+    'There’s a streak of barrel dust on the back of the coat. A cord has cut into the skin below the jaw.',
+  library: 'A book lies open on the floor, its spine snapped. A narrow bruise circles the neck.',
+  suite:
+    'Two torn threads of silk cling to the collar. Underneath, you can see the imprint of a twisted cord.',
+}
+
+export function laterReport(s: Run, g: number) {
+  const d = deathOf(s, g)
+  if (!d?.examined) return ''
+  const opening = scenes[rooms[d.room].id]
+  const i = s.witnesses.indexOf(g)
+  if (i === -1 || s.asked.includes(g)) return opening
+  const spot = s.spots[i + 1]
+  const place = hidingPlace(s, spot) + ' in the ' + roomOf(spot)
+  const note =
+    i === 0
+      ? 'I saw someone run from the ' +
+        rooms[s.scene].name +
+        '. I followed. They hid something ' +
+        place +
+        '.'
+      : 'Just before midnight, ' +
+        guestName(s.victim) +
+        ' hid something ' +
+        place +
+        '. I promised to keep watch.'
+  return opening + ' On the back of a dance card you find a note addressed to you. “' + note + '”'
 }
 export function report(s: Run) {
   const [key, letter] = s.witnesses.map(guestName)
@@ -316,7 +382,8 @@ function remember(s: Run, g: number, action: InterviewAction) {
 }
 
 export function investigateFree(s: Run, kind: FreeQuestion, g: number) {
-  if (s.elapsed >= 360 || present(s, s.room) !== g || pastTurns(s, g).includes(kind)) return false
+  if (s.elapsed >= dawn || locate(s, g) !== s.room || deathOf(s, g) || pastTurns(s, g).includes(kind))
+    return false
   if (!conversation(s, g).choices.some((t) => t.action === kind)) return false
   remember(s, g, kind)
   if (kind === 'host') (s.hosts ??= []).push(g)
@@ -324,22 +391,26 @@ export function investigateFree(s: Run, kind: FreeQuestion, g: number) {
   return true
 }
 
-export const evidenceArt = (s: Run) => [
-  s.truth[0] === 'Black wool' ? 'black-wool' : 'ink-fiber',
-  'metal-polish',
-  'torn-note',
-]
+export function exhibit(s: Run, i: number) {
+  const value = s.truth[i]
+  return {
+    name: labels[i],
+    detail: value + [' lining', '', ' seal'][i],
+    column: i,
+    row: pairs[i].indexOf(value),
+  }
+}
 export function finding(s: Run, p: number) {
   const i = s.spots.indexOf(p)
   const [lining, key, seal] = s.truth.map((t) => t.toLowerCase())
   if (i === 0) {
     const match = s.body
-      ? 'The ragged edge fits the threads in ' + guestName(s.victim) + '’s fist.'
-      : 'A piece of the lining is missing.'
+      ? 'The loose threads match the ones in ' + guestName(s.victim) + '’s fist.'
+      : 'A few long threads still cling to the seam.'
     return (
-      'A black leather glove from the party game. The players wore them to conceal their rings. A strip of ' +
+      'The guests wore black leather gloves to hide their rings during the game. A strip of leather has been torn from this cuff, leaving the ' +
       lining +
-      ' hangs from the cuff. ' +
+      ' lining exposed. ' +
       match
     )
   }
@@ -348,24 +419,24 @@ export function finding(s: Run, p: number) {
       ? 'The torn leather fits the glove from the ' + rooms[s.scene].name + '.'
       : 'The leather looks like part of a black glove.'
     return (
-      'A brass key to the ' +
+      'The brass is stamped “' +
+      s.truth[1][0] +
+      '” for the ' +
       key +
-      ', wrapped in a strip of leather. ' +
+      '. A strip of black leather is wound round the shaft. ' +
       link +
-      ' The players used these keys to move unseen between floors. Red wax has set between two teeth.'
+      ' A fleck of red wax clings to the teeth.'
     )
   }
   if (i === 2)
     return (
-      'A letter addressed to ' +
+      'The envelope is addressed to ' +
       guestName(s.victim) +
-      '. A row of small indentations runs along the edge of the wax seal, beside a ' +
+      '. A ' +
       seal +
-      '. ' +
-      (evidence(s)[1]
-        ? 'The ridges match the teeth of the stair key. A chip of wax on the key fits the break exactly. '
-        : '') +
-      'Below an invitation to meet alone before midnight, the writer adds, “' +
+      ' is pressed into the red wax. A piece is missing from the rim. ' +
+      (evidence(s)[1] ? 'The chip of wax on the stair key fits the break exactly. ' : '') +
+      'The writer asks for a private meeting before midnight, then adds, “' +
       motives[s.motive][2] +
       '”'
     )
@@ -447,19 +518,32 @@ export function conversation(s: Run, g: number) {
     })
   const past = order.map((key) => turns.find((t) => t.action === key)).filter((t): t is Exchange => !!t)
   const choices = turns.filter(
-    (t) => s.elapsed < 360 && !order.includes(t.action) && (!confessed || t.action === 'account'),
+    (t) =>
+      !deathOf(s, g) &&
+      s.elapsed < dawn &&
+      !order.includes(t.action) &&
+      (!confessed || t.action === 'account'),
   )
   return { past, choices }
 }
 
-export function investigate(s: Run, kind: 'body' | 'search' | 'ask' | 'press' | 'confront', id: number) {
-  if (s.elapsed >= 360) return false
-  const cost = price(s, kind === 'ask')
+export function investigate(s: Run, kind: TimedAction, id: number) {
+  if (kind === 'body') {
+    const d = deathOf(s, id)
+    if (d) {
+      if (d.examined || d.room !== s.room) return false
+      d.examined = true
+      return true
+    }
+  }
+  if (s.elapsed >= dawn) return false
+  const cost = price(s, kind, id)
   if (kind === 'body') {
     if (s.body || s.room !== s.scene) return false
     s.body = true
   } else {
-    if (kind === 'search' ? Math.floor(id / 4) !== s.room : present(s, s.room) !== id) return false
+    if (kind === 'search' ? Math.floor(id / 4) !== s.room : locate(s, id) !== s.room || deathOf(s, id))
+      return false
     const seen = { search: s.searched, ask: s.asked, press: s.pressed, confront: s.confronted }[kind]
     if (seen.includes(id)) return false
     if (kind !== 'search') {
@@ -470,7 +554,7 @@ export function investigate(s: Run, kind: 'body' | 'search' | 'ask' | 'press' | 
     if (kind === 'ask' && !s.body) (s.beforeReport ??= []).push(id)
     seen.push(id)
   }
-  s.elapsed += cost
+  if (cost) advanceNight(s, cost, kind === 'search' || kind === 'body' ? undefined : id)
   return true
 }
 export function resolve(
@@ -489,7 +573,7 @@ export function resolve(
   const reward =
     facts * 15 +
     pages.length * 8 +
-    (correct ? 60 + s.mode * 30 + Math.floor((360 - s.elapsed) / 10) : 0) +
+    (correct ? 60 + s.mode * 30 + Math.floor((dawn - s.elapsed) / 10) : 0) +
     (archive ? 25 : 0) +
     (confession ? 15 : 0) +
     (s.body ? 5 : 0)

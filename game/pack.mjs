@@ -26,12 +26,11 @@ const portraits = {
 }
 
 const dest = 'output/runtime/assets/'
-const images = new Set(['rookwood.png', 'velvet.png'])
+const images = new Set(['rookwood.png', 'velvet.png', 'evidence.png'])
 for (const r of rooms.keys()) {
   for (const name of sceneArt({ room: r, order: cast.map((_, i) => i), elapsed: 0, scene: r, victim: 9 }, r))
     images.add(name)
 }
-for (const f of ['black-wool', 'ink-fiber', 'metal-polish', 'torn-note']) images.add('evidence/' + f + '.png')
 
 const stamp = statSync('game/pack.mjs').mtimeMs
 function needs(src, out) {
@@ -67,7 +66,10 @@ async function write(name) {
   if (guest) await writePortraits(src, guest.id)
   if (!needs(src, out)) return
   const encoder = sharp(src)
-  if (name.startsWith('characters/')) {
+  if (name === 'evidence.png') {
+    // Three exhibits across, two variants down. Keep every cell square.
+    encoder.resize(960, 640)
+  } else if (name.startsWith('characters/')) {
     encoder.resize(960, name === sheet(-1) ? 960 : 1440, { fit: 'fill' })
   } else if (name.startsWith('walls/')) {
     // Match the full canvas width so the carved details survive packing.

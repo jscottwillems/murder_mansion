@@ -1,0 +1,225 @@
+[data-panel='map'] {
+  width: min(96vw, 1140px, max(760px, 131dvh - 76px));
+}
+[data-panel='map'] .modal {
+  padding: 10px clamp(6px, 1.25vw, 18px) 12px;
+}
+[data-panel='map'] h2 {
+  margin: 3px auto 12px;
+  font-size: clamp(22px, 3.9dvh, 34px);
+}
+[data-panel='map'] .rule {
+  display: none;
+}
+.map {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1000 / 580;
+  min-height: 418px;
+  color: #342014;
+  background:
+    radial-gradient(ellipse, transparent 54%, #8d501824 80%, #77410e52),
+    repeating-linear-gradient(125deg, #83542624 0 1px, transparent 1px 4px),
+    #dabb84;
+  box-shadow: inset 0 0 22px #6f35067a, 0 0 0 1px #ffda98, 0 5px 13px #0006;
+}
+.map::after,
+.map > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.map::after {
+  content: '';
+  background: url('./paper.svg');
+  mix-blend-mode: multiply;
+  opacity: 0.24;
+}
+.walls {
+  fill: #ffedc4;
+  stroke: #432d1b;
+  stroke-width: 10;
+  filter: drop-shadow(3px 5px 2px #4a2c1966);
+}
+.map .room {
+  position: absolute;
+  display: block;
+  border: none;
+  padding: 0;
+  letter-spacing: 0;
+  font: 600 clamp(13px, 1.7cqw, 18px)/1.1 'Source Sans 3', sans-serif;
+  background: radial-gradient(ellipse, transparent 36%, #af662926);
+  box-shadow: inset 2px 3px 14px #84522c4d;
+  text-shadow: 0 1px 1px #fff2c7;
+  color: #392519;
+}
+.map .visited {
+  background-color: #77805e40;
+}
+.map [aria-current] {
+  background-color: #d6724b61;
+  color: #751b16;
+}
+.map .room:is(:hover, :focus-visible) {
+  color: #401f0f;
+  background-color: #efb55791;
+  box-shadow: inset 0 0 26px #a65308b3;
+}
+.map .room:focus-visible .room-label {
+  outline: 2px dashed #783018;
+  outline-offset: 3px;
+}
+.map .room:active {
+  transform: none;
+  background-color: #d88e43ad;
+}
+.room-label {
+  position: absolute;
+  top: var(--cy);
+  left: var(--cx);
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.45cqw;
+  width: max-content;
+  max-width: 94%;
+}
+.room-label strong {
+  font: 600 clamp(13px, 1.94cqw, 21px)/1.12 var(--type);
+  color: inherit;
+}
+.room-label .roster {
+  font-size: clamp(10px, 1.55cqw, 17px);
+  line-height: 1.12;
+}
+.roster .deceased {
+  color: #812126;
+  font-weight: 600;
+}
+.room-label small {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  color: #64492d;
+  font-size: clamp(10px, 1.28cqw, 14px);
+  letter-spacing: 0.065em;
+}
+.room-label .lead {
+  color: #8a1717;
+  font-weight: bold;
+}
+.room-label small svg {
+  width: 1.1em;
+  height: 1.1em;
+  color: inherit;
+  stroke-width: 2;
+  margin: -2px 0.15em 0 0;
+}
+.room-label > svg {
+  width: 1.44em;
+  height: 1.44em;
+  color: #8c1a1b;
+  fill: currentColor;
+}
+.room-label > svg circle {
+  fill: #fff1c4;
+  stroke: none;
+}
+.map-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 2.5vw;
+  margin: 12px 0 4px;
+  color: var(--ivory);
+  font-size: clamp(13px, 1.65vw, 16px);
+}
+.map-key svg {
+  margin: -2px 4px 0 0;
+  width: 1.1em;
+}
+.map-key span:first-child svg {
+  fill: #a22322;
+}
+.map-guide {
+  font-size: 15px;
+  color: #c5ccc5;
+}
+.map-guide strong {
+  margin-left: 1em;
+}
+@container (max-width: 730px) {
+  .map .furniture {
+    display: none;
+  }
+  .room-label small {
+    letter-spacing: 0;
+    gap: 0.32em;
+  }
+}
+@container (max-width: 595px) {
+  .map > svg {
+    --door-swing: none;
+  }
+  .compass,
+  .medallion {
+    scale: 1 0.65;
+  }
+}
+@container (max-width: 530px) {
+  .map .room {
+    font-size: 12px;
+  }
+  .room-label {
+    gap: 3px;
+  }
+  .room-label > span {
+    text-wrap: balance;
+  }
+  .room-label small {
+    flex-direction: column;
+    gap: 0;
+  }
+  .room-label strong {
+    font-size: clamp(10px, 3.15cqw, 13px);
+    overflow-wrap: anywhere;
+  }
+}
+@container (max-width: 400px) {
+  .compass,
+  .medallion {
+    scale: 1 0.42;
+  }
+}
+@media (max-width: 610px) {
+  [data-panel='map'] .modal {
+    padding-inline: 1px;
+  }
+  .map {
+    min-height: clamp(432px, 94dvh - 168px, 480px);
+  }
+  .map-guide strong {
+    display: block;
+    margin: 0;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .map {
+    min-height: 345px;
+  }
+}
+@media (max-height: 720px) {
+  [data-panel='map'] .modal {
+    padding-block: 4px;
+  }
+  [data-panel='map'] .kicker {
+    display: none;
+  }
+  [data-panel='map'] h2,
+  .map-key {
+    margin-block: 4px;
+  }
+}

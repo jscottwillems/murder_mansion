@@ -14,6 +14,7 @@ import {
   locate,
   testimony,
   confrontation,
+  exhibit,
   finding,
   objective,
   motives,
@@ -21,6 +22,26 @@ import {
 } from './case.ts'
 import { furnishing, roomOf } from './house.ts'
 import { observations } from './observations.ts'
+
+test('All eight combinations use the matching glove, engraved key and sealed letter', () => {
+  // Rows as painted in evidence.png. Each column varies independently.
+  const rows = [
+    ['Blue satin', 'North stair', 'Rose'],
+    ['Black wool', 'West stair', 'Thistle'],
+  ]
+  for (let mask = 0; mask < 8; mask++) {
+    const s = generate(mask + 1, 0, 0)
+    s.truth = rows[0].map((_, i) => rows[(mask >> i) & 1][i])
+    for (const [i, spot] of s.spots.entries()) {
+      const item = exhibit(s, i)
+      assert.equal(item.column, i)
+      assert.equal(rows[item.row][item.column], s.truth[i])
+      assert.ok(item.detail.includes(s.truth[i]))
+      assert.ok(finding(s, spot).includes(s.truth[i].toLowerCase()))
+    }
+    assert.ok(finding(s, s.spots[1]).includes('“' + s.truth[1][0] + '”'))
+  }
+})
 
 test('Each guest can testify about every hiding place in direct and descriptive modes', () => {
   const roles = new Set()
@@ -117,6 +138,8 @@ test('Only discoveries from this interview and this case unlock follow-ups', () 
   const variants = new Set()
   for (let seed = 1; seed <= 120; seed++) {
     const sample = generate(seed * 97191, seed % 3, seed % 5)
+    // Exercise every follow-up with a living speaker. night.test covers interrupted interviews.
+    sample.night.ready = 360
     for (const g of sample.order) {
       const index = sample.witnesses.indexOf(g)
       const p = index < 0 ? sample.pages[sample.order.indexOf(g)] : sample.spots[index + 1]
@@ -181,6 +204,7 @@ test('Personal conversations keep their order and stay available when the last c
     motives = new Set()
   for (let seed = 0; seed < 240; seed++) {
     const s = generate(seed * 75619, seed % 3, 0)
+    s.night.ready = 360
     const actions = (g) => conversation(s, g).choices.map((t) => t.action)
     assert.ok(s.order.every((g) => !actions(g).includes('keepsake')))
     assert.ok(investigate(s, 'body', s.victim))
