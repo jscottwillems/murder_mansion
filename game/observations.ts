@@ -4,7 +4,7 @@ export const observations = [
   // Study
   [
     'under the papers beside the magnifying glass',
-    'You sort through the post. The only letter in Sir Edgar’s hand is a complaint about the price of coal.',
+    'You sort through the post. Every bill goes to the same firm of solicitors. None names the owner.',
     'under the papers on the',
   ],
   [
@@ -89,10 +89,10 @@ export const observations = [
     'under the rolling pin on the',
   ],
 
-  // Dining Hall
+  // Dining Room
   [
     'under the silver dome on the little wheeled table',
-    'You raise the cover. The footman has put aside a slice of beef and two roast potatoes for the night porter.',
+    'You raise the cover. There’s a cold slice of beef underneath, with a little mustard on the edge of the plate.',
     'under the cover on the',
   ],
   [

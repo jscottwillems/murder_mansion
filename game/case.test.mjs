@@ -2,6 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   generate,
+  cast,
+  guestName,
+  restoreGuestNames,
+  openingFor,
+  previousCase,
+  report,
+  greeting,
+  conversation,
+  methods,
   locate,
   investigate,
   investigateFree,
@@ -16,6 +25,126 @@ import {
 } from './case.ts'
 import { occupants, deathOf } from './night.ts'
 import { rooms } from './house.ts'
+import { targets } from './stage.ts'
+import { givenNames } from './names.ts'
+
+test('Each portrait draws first names only from its matching pool, regardless of case role', () => {
+  const portraits = {
+    male: ['accountant', 'antiquarian', 'chauffeur', 'correspondent', 'magician', 'surgeon'],
+    female: ['columnist', 'curator', 'debutante', 'vocalist'],
+  }
+  const all = [...givenNames.male, ...givenNames.female, ...cast.map((g) => g.legacyName.split(' ')[0])]
+  assert.equal(new Set(all).size, all.length)
+  let s
+  for (let seed = 0; seed < 500; seed++) {
+    s = generate(seed, seed % 3, seed % 5, s)
+    for (const [i, guest] of cast.entries()) {
+      assert.ok(portraits[guest.pool].includes(guest.id), guest.id)
+      const first = guestName(s, i).split(' ')[0]
+      assert.ok(givenNames[guest.pool].includes(first), guest.id + ' drew ' + first)
+    }
+  }
+})
+
+test('Loading an old case corrects mismatched names without rerolling the investigation', () => {
+  const s = generate(42, 0, 0)
+  const correspondent = cast.findIndex((g) => g.id === 'correspondent')
+  const columnist = cast.findIndex((g) => g.id === 'columnist')
+  s.names[correspondent] = 'Alice Hayes'
+  s.names[columnist] = 'George York'
+  const expected = structuredClone(s)
+  expected.names[correspondent] = 'Robert Hayes'
+  expected.names[columnist] = 'Iris York'
+  restoreGuestNames(s)
+  restoreGuestNames(s)
+  assert.deepEqual(s, expected)
+  assert.match(greeting(s, correspondent), /^Robert Hayes\./)
+  delete s.names
+  restoreGuestNames(s)
+  assert.equal(guestName(s, correspondent), 'Robert Hart')
+})
+
+test('Nearby seeds draw from the whole cast and replay deterministically', () => {
+  const victims = new Set()
+  for (let seed = 0; seed < 100; seed++) {
+    const s = generate(seed, 0, 0)
+    victims.add(s.victim)
+    assert.deepEqual(generate(seed, 0, 0), s)
+  }
+  assert.equal(victims.size, cast.length)
+})
+
+test('Replacing and finishing cases both carry a bounded history across reloads', () => {
+  const history = []
+  const parts = (s) => s.names.flatMap((name) => name.split(' '))
+  for (let i = 0; i < 500; i++) {
+    const last = history.at(-1)
+    const previous = last && i % 2 ? previousCase(last) : last
+    const s = generate(i < 100 ? 42 : i, i % 3, i % 5, previous)
+    assert.equal(new Set(parts(s)).size, cast.length * 2)
+    if (last) {
+      assert.equal(new Set([...parts(last), ...parts(s)]).size, cast.length * 4)
+      for (const key of ['killer', 'method', 'motive']) assert.notEqual(s[key], last[key])
+      assert.equal(new Set([...s.witnesses, ...last.witnesses]).size, 4)
+      for (const [key, count] of [['victim', 4], ['scene', 3], ['opening', 2]]) {
+        assert.ok(history.slice(-count).every((run) => run[key] !== s[key]))
+      }
+      assert.deepEqual(s, generate(s.seed, s.mode, s.level, previousCase(last)))
+    }
+    history.push(JSON.parse(JSON.stringify(s)))
+  }
+})
+
+test('The body, keepsake, introductions and confession agree with the saved roster', () => {
+  const victims = new Set()
+  const openings = new Set()
+  for (let seed = 0; seed < 120; seed++) {
+    const s = generate(seed, 0, 0)
+    victims.add(s.victim)
+    openings.add(openingFor(s).title)
+    assert.equal(targets(s).find((m) => m.kind === 'body').name, s.names[s.victim])
+    s.body = true
+    s.confronted.push(s.killer)
+    const scene = report(s)
+    assert.ok(scene.includes(openingFor(s).trace))
+    assert.ok(scene.includes(s.names[s.victim]))
+    assert.ok(greeting(s, s.witnesses[0]).includes(methods[s.method][2]))
+    const lines = [scene]
+    for (const g of s.order) {
+      const [first, last] = s.names[g].split(' ')
+      const hello = greeting(s, g)
+      assert.ok(hello.includes(cast[g].id === 'surgeon' ? 'Dr ' + last : s.names[g]))
+      lines.push(hello)
+      for (const turn of conversation(s, g).choices) {
+        lines.push(turn.prompt, turn.reply)
+        if (turn.action === 'keepsake') {
+          assert.ok(scene.includes(last))
+          assert.ok(turn.prompt.includes(first) || turn.prompt.includes(last))
+        }
+        if (turn.action === 'account') assert.ok(turn.reply.includes(s.names[s.victim].split(' ')[0]))
+      }
+    }
+    const text = lines.join(' ')
+    assert.doesNotMatch(text, /[{}]|undefined|null/)
+    assert.ok(cast.every((g) => !text.includes(g.legacyName)))
+    assert.equal(report(JSON.parse(JSON.stringify(s))), scene)
+  }
+  assert.equal(victims.size, cast.length)
+  assert.equal(openings.size, 5)
+})
+
+test('Older saves keep their original identities and get a fallback invitation when resumed', () => {
+  const s = generate(20, 0, 0)
+  delete s.names
+  delete s.opening
+  delete s.recent
+  s.method = 1
+  assert.equal(guestName(s, 0), 'Otis Bell')
+  assert.match(greeting(s, 8), /^Dr Moss\./)
+  assert.match(report(s), /On the back of the unsigned card/)
+  assert.doesNotMatch(report(s), /[{}]|undefined/)
+  assert.notEqual(generate(20, 0, 0, previousCase(s)).victim, s.victim)
+})
 
 test('Every case has one solution, ambiguous pairs and a reachable trail before dawn', () => {
   const used = new Set()

@@ -1,3 +1,5 @@
+import type { voices } from './voices.ts'
+
 type Witness = {
   flight: string
   keyQuestion: string
@@ -7,127 +9,115 @@ type Witness = {
   letterAnswer: string
 }
 
-// Either exchange can happen before the detective examines the body.
-// Let the witness describe what happened before the detective names the find.
+// One witness follows the runner. The other sees the victim put the
+// private message away. Neither knows the writer’s identity.
 export const witnesses = {
   accountant: {
     flight:
-      'A masked guest running out of the {scene} upset my tray of coins. I gave chase. I thought I saw them hide some of the money {place}.',
-    keyQuestion: 'Could you have mistaken this key for a coin?',
-    keyAnswer:
-      'Yes. A piece of brass showed through that fold of leather. I took it for a half sovereign. I’ve counted the money twice since. Every penny’s there.',
+      'I only saw their back. They ran out of the {scene} carrying a little roll of leather. I followed and saw them tuck it {place}.',
+    keyQuestion: 'Could this key have been inside that roll?',
+    keyAnswer: 'Yes. I saw a bit of brass sticking out. For a moment I thought it was a roll of coins.',
     meeting:
-      'During the game. {victim} wanted me to witness a delivery. I said I’d have to see it come in first. I was too late for that, but I did see where it went. Look {place}.',
-    letterQuestion: 'Could this be the letter you were asked to witness?',
-    letterAnswer:
-      'That explains why they wanted a witness. I did see them write a reply agreeing to meet the sender alone. I’d sign a statement to that effect.',
+      'Just after eleven. {victim} asked me to keep an eye on the time. I saw them put an envelope {place} before they left.',
+    letterQuestion: 'Was that because of the time in this letter?',
+    letterAnswer: 'Yes. I was to fetch help if they weren’t back by half past. I asked what was so urgent.',
   },
   antiquarian: {
     flight:
-      'Someone ran out of the {scene} and knocked my cane away. I couldn’t find it. When I caught up with them, they were using it to push a little bundle {place}.',
-    keyQuestion: 'Did the tip of your cane touch this key?',
+      'I didn’t get a good look. Someone rushed past me from the {scene} and knocked my cane aside. By the time I caught up, they were tucking a small bundle {place}.',
+    keyQuestion: 'Did you see this key inside the bundle?',
     keyAnswer:
-      'It must have. When I got the cane back there was a curl of black leather caught in the split ferrule. The edge of that wrapping has just such a nick.',
+      'Just the end of it. I could see brass through a split in the leather. There was a dab of red on it even then.',
     meeting:
-      'When the messages went round, {victim} asked whether I could compare two samples of handwriting. I said I’d need my spectacles. As I put them on, I saw them hide a folded slip {place}.',
-    letterQuestion: 'Did you get a second sample to compare with this letter?',
-    letterAnswer:
-      'No. I was to have both after they’d met the person they suspected. I suggested asking for an autograph on the dance programme. I had no idea what danger I was sending them into.',
+      'About ten past eleven. {victim} borrowed my spectacles to read a note. I watched them slip it {place} and hand me back my glasses.',
+    letterQuestion: 'Did you get a look at this letter yourself?',
+    letterAnswer: 'Only the first line about meeting alone. I asked why anyone would agree to that.',
   },
   chauffeur: {
     flight:
-      'A masked guest ran out of the {scene} asking for the car. I walked with them, explaining about the flood. They stopped to stow something {place}.',
-    keyQuestion: 'Was the masked guest holding this key when you spoke about the car?',
+      'They’d already turned away from me when they came out of the {scene}. I followed to see if anyone needed help. They stopped to shove a bundle {place}.',
+    keyQuestion: 'Do you recognise the wrapping on this key?',
     keyAnswer:
-      'They held it out to me. I thought they wanted me to start the Bentley, but the teeth stuck out past the leather. Wrong shape altogether. They snatched it back.',
+      'See where the leather comes loose? I saw that bit trailing between their fingers. They tucked it in with a thumb before they ran off.',
     meeting:
-      'During the game. {victim} wanted me to take two people for a drive without asking their names. I said I’d need Sir Edgar’s say-so. That was the end of it. I saw them tuck a folded slip {place}.',
-    letterQuestion: 'Was the writer of this letter meant to be in the car?',
-    letterAnswer:
-      'Yes. I was to drive the pair of them round the grounds so they could talk in private. I’d have warned the steward if I’d known what the writer had in mind.',
+      'Five past eleven, roughly. {victim} asked if I could wait nearby in case a meeting went badly. I saw them hide an envelope {place}. Then I lost sight of them.',
+    letterQuestion: 'Did {victim} say why they agreed to meet the writer of this letter?',
+    letterAnswer: 'Yes. I asked the same thing when I saw how their hands were shaking.',
   },
   columnist: {
     flight:
-      'A masked guest ran from the {scene}. When they spotted my notebook they ducked out of sight. I edged closer. They were trying to hide something {place}.',
-    keyQuestion: 'Did you write anything down about this key?',
-    keyAnswer:
-      'Just the words ‘black purse’. Look how neatly the leather folds over the brass. That’s what fooled me. I was close enough to see them press the flap flat with a thumb.',
+      'I wish I knew. The passage outside the {scene} was dark. I went after them and saw them push a little black bundle {place}. I wrote the spot down.',
+    keyQuestion: 'Do your notes mention a key?',
+    keyAnswer: 'I wrote “brass, black leather, bare hand”. I could see they had one glove missing.',
     meeting:
-      'Over coffee. {victim} asked if I’d guessed who sent any of the messages. I reached for my pencil. That frightened them off. As I put the pencil away, I saw them slip a folded sheet {place}.',
-    letterQuestion: 'Did {victim} want the writer of this letter identified?',
-    letterAnswer:
-      'They already suspected someone. They asked what to do if the writer denied it. I told them to take a witness along. They said they’d promised to go alone.',
+      'At eleven ten. I’d asked {victim} for a comment on the dinner. Instead they showed me where they’d hidden an envelope. Look {place}.',
+    letterQuestion: 'Did {victim} want you to print this letter?',
+    letterAnswer: 'Only if the meeting went badly. I asked what was at stake.',
   },
   correspondent: {
     flight:
-      'I was watching the door of the {scene} from the landing. Somebody ran out with a hand over their face. I followed at a distance and saw them leave a little bundle {place}.',
-    keyQuestion: 'How do you know the person who left this key was the one you saw running?',
+      'I was outside the {scene} when someone came running past. I couldn’t see a face, but I kept them in sight long enough to see them hide a leather bundle {place}.',
+    keyQuestion: 'How do you know the runner was the one who hid this key?',
     keyAnswer:
-      'Quite sure. One ribbon of the mask was hanging loose. That’s why they were holding it on. The same ribbon caught on the leather round the key. I saw them pull it free.',
+      'I followed them the whole way. They stopped once to wrap the leather tighter. I could see the brass at one end.',
     meeting:
-      'During the game, {victim} asked me to listen for two taps and come at once. We rehearsed it. On my way back I saw them hide a folded slip {place}.',
-    letterQuestion: 'After {victim} hid this letter, did you hear the two taps again?',
-    letterAnswer:
-      'I heard a single tap and waited for the second. It never came. I knew they’d arranged to see the writer alone. I should have gone in anyway.',
+      'A few minutes after eleven. {victim} asked me to collect an envelope if they didn’t come back. They’d put it {place}.',
+    letterQuestion: 'Why leave this letter behind?',
+    letterAnswer: 'In case the writer tried to take it back. I asked what the two of them had to settle.',
   },
   curator: {
     flight:
-      'A masked guest running out of the {scene} nearly upset my tray of flowers. They helped me carry it the rest of the way. I saw them tuck something {place}.',
-    keyQuestion: 'Was the masked guest holding this key while you carried the flowers?',
+      'It was too dark to tell. They came out of the {scene} so fast they nearly sent me flying. I followed them and saw them hide something wrapped in leather {place}.',
+    keyQuestion: 'Did you see enough to recognise this key?',
     keyAnswer:
-      'Yes. They could only spare one hand for the tray. The other opened just enough for me to see that roll of black leather. I thought they’d cut themselves.',
+      'I saw the brass teeth sticking out. I remember because they caught on my sleeve as the person brushed past me.',
     meeting:
-      'During the game, {victim} wanted a white carnation to wear so somebody could pick them out among the masks. While I was trimming the stem, I saw them put a folded slip {place}.',
-    letterQuestion: 'Was the carnation meant for the writer of this letter?',
-    letterAnswer:
-      'Yes. I asked if I should make up a second one for the other guest. They said the writer wanted to stay unknown until the two of them were alone.',
+      'About five past eleven. {victim} asked me to stay within earshot during a private meeting. Then I saw them slip an envelope {place}. I was still looking for the right room when I heard someone had died.',
+    letterQuestion: 'Was it the meeting in this letter that worried {victim}?',
+    letterAnswer: 'Yes. I asked why they couldn’t wait until morning.',
   },
   debutante: {
     flight:
-      'A masked guest raced out of the {scene} and asked me to say we’d been dancing together. I went after them to ask why. They were hiding something {place}.',
-    keyQuestion: 'Did the guest who wanted an alibi mention a key?',
+      'I only saw them from behind. They left the {scene} at a run. I followed because I thought something was wrong. I saw them hide a little bundle {place}.',
+    keyQuestion: 'What do you remember about the key in that bundle?',
     keyAnswer:
-      'They asked if I’d lend them mine. Said they’d lost theirs. I’d just seen them tuck away a little black bundle with brass showing at one end. Now I know why they wanted a spare.',
+      'It slipped out a little. I could see the brass teeth. The hand they used to push it back in was bare.',
     meeting:
-      'During the game, {victim} asked me to save the next dance for them. Then they made me promise to remember where they’d tucked something away. It was {place}.',
-    letterQuestion: 'Why did {victim} want you to remember where this letter was?',
+      'At ten past eleven. {victim} asked me to remember where they’d put an envelope. They showed me the spot {place}.',
+    letterQuestion: 'What were you supposed to do with this letter?',
     letterAnswer:
-      'I was to give it to the steward if they missed our next dance. I waited for them right through the first tune. Then everybody started shouting.',
+      'Give it to Mr Pritchard if they didn’t come back from the meeting. I asked why they were going alone.',
   },
   magician: {
     flight:
-      'A masked guest flew out of the {scene}. As I drew level they made a show of pocketing something. I watched the other hand. They tucked a small bundle {place}.',
-    keyQuestion: 'Which hand was holding this key?',
-    keyAnswer:
-      'The left. The leather caught on the little finger and came partway undone. I saw a flash of brass before they pushed it back in. The right hand never had a thing in it.',
+      'I followed someone out of the {scene}. I was watching their hands. The right hand went into a pocket and the left slipped a bundle {place}. I never saw their face.',
+    keyQuestion: 'Did you see the key in their left hand?',
+    keyAnswer: 'Yes, when the leather came loose. That hand was bare. The right one still had a glove on.',
     meeting:
-      'In the interval. {victim} asked me to distract the other players with a trick. Over the heads of my audience I saw them hide a folded slip {place}.',
-    letterQuestion: 'Was your card trick a diversion so {victim} could answer this letter?',
-    letterAnswer:
-      'They’d already answered it. They asked me to stretch the trick out while they went to meet the writer. I thought I was helping along a little romance.',
+      'About five past eleven. {victim} asked me to keep a few people busy with a trick. While they were looking at my cards, I saw {victim} hide an envelope {place}.',
+    letterQuestion: 'Did {victim} say who sent this letter?',
+    letterAnswer: 'No name. Just what the meeting was about.',
   },
   surgeon: {
     flight:
-      'A masked guest ran out of the {scene}, gasping for breath. I offered my arm. We’d walked a little way when they broke away to conceal something {place}.',
-    keyQuestion: 'Could you feel this key when the runner took your arm?',
+      'I was too far behind to recognise anyone. Someone ran out of the {scene}, stopped for breath and went on. When I caught up, I saw them hide a small bundle {place}.',
+    keyQuestion: 'Could you tell there was a key in the bundle?',
     keyAnswer:
-      'Yes. See the scratch on my wrist? I thought I’d caught it on a pin. Now I see how the teeth stick out of the leather at one end.',
+      'I saw the teeth when they turned their hand. I thought it odd they’d wrapped it up like that.',
     meeting:
-      'After the last round of messages, {victim} complained of a racing pulse. We spoke briefly. As I packed my bag I saw them hide a folded slip {place}.',
-    letterQuestion: 'Did {victim} ask for help after reading this letter?',
-    letterAnswer:
-      'They asked for something to steady their nerves before a private appointment with the writer. I advised them to cancel it. They said they’d given their word.',
+      'Shortly before a quarter past eleven. {victim} complained of a racing pulse. We spoke for a minute and I watched them tuck an envelope {place}.',
+    letterQuestion: 'Was this letter what upset {victim}?',
+    letterAnswer: 'Yes. I advised against meeting the writer alone. I was told it couldn’t wait.',
   },
   vocalist: {
     flight:
-      'The music stopped just as somebody came running out of the {scene}. I heard a clatter. By the time I caught up they were pushing a little black bundle {place}.',
-    keyQuestion: 'Could this key have made the noise you heard when the music stopped?',
+      'I followed the sound of footsteps from the {scene}. I only saw the person from behind. They slipped a small roll of leather {place}.',
+    keyQuestion: 'Did you get a look at this key?',
     keyAnswer:
-      'Yes. It rang twice, once as it fell and once when it bounced. I saw them wind that strip of leather round it. They didn’t want it making any more noise.',
+      'Yes. They dropped it just after I caught up. They picked it up, wound the leather tighter and put it out of sight.',
     meeting:
-      'Between dances. {victim} asked me to sing the same waltz twice as part of the message game. Before I went back to the band I saw them slip something {place}.',
-    letterQuestion: 'Was the waltz a signal to the writer of this letter?',
-    letterAnswer:
-      'The first time through meant yes, they’d meet. The second meant it was safe to come. I sang it twice. I thought I was arranging a dance.',
+      'Around eleven ten. {victim} wanted me to wait up until a private appointment was over. As we spoke, they tucked an envelope {place}.',
+    letterQuestion: 'Did {victim} expect the meeting in this letter to take long?',
+    letterAnswer: 'A few minutes at most. I asked why the meeting mattered so much.',
   },
-} satisfies Record<string, Witness>
+} satisfies Record<keyof typeof voices, Witness>

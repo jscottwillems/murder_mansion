@@ -576,11 +576,16 @@ h2 {
 .interview nav button:hover {
   border-color: var(--gold);
 }
-.interview nav small {
+.interview nav button > small {
   margin-left: auto;
   white-space: nowrap;
   padding-left: 12px;
   border-left: 1px solid #dfbb764d;
+}
+.interview nav span > small {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 2px;
 }
 .interview .history {
   text-align: left;
@@ -795,6 +800,27 @@ progress::-webkit-progress-value {
 .quote p {
   margin: 0;
 }
+.portrait.staff {
+  background-size: 100% 100%, cover;
+}
+.pin.butler span {
+  bottom: auto;
+  top: 50%;
+  left: 115%;
+  transform: translateY(-50%);
+}
+.pin.butler small {
+  display: block;
+  color: var(--gold);
+}
+@container (max-width: 730px) {
+  .pin.butler span {
+    display: none;
+    left: auto;
+    right: 115%;
+    translate: none;
+  }
+}
 .clue,
 .furnishing-art {
   display: block;
@@ -949,7 +975,7 @@ label:has(input[type='checkbox']) {
     font-size: 15px;
     gap: 6px;
   }
-  .interview nav small {
+  .interview nav button > small {
     padding-left: 6px;
     font-size: 13px;
   }

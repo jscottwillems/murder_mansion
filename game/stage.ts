@@ -1,11 +1,11 @@
-import { rooms, distance, type Point, type ObjectArt } from './house.ts'
+import { diningRoom, rooms, distance, type Point, type ObjectArt } from './house.ts'
 import { cast, evidence, guestName, type Run } from './case.ts'
 import { night, occupants } from './night.ts'
 import { open, route } from './path.ts'
 import { cellSize, drawWalk, stride } from './walk.ts'
 import { guestPose } from './guestPose.ts'
 import { drawGlass, drawRain, roomWindows } from './rain.ts'
-import { drawDestination, fixtureCenters, lightRoom } from './lighting.ts'
+import { drawDestination, drawDust, fixtureCenters, lightProp, lightRoom, roomDust } from './lighting.ts'
 import { cellarRats } from './rats.ts'
 import type { Sound } from './audio.ts'
 
@@ -21,6 +21,8 @@ function art(path: string, low = false) {
 }
 export const sheet = (g: number) =>
   'characters/' + (g < 0 ? 'detective-atlas-v2' : cast[g].id + '-atlas-v3') + '.png'
+export const butlerArt = 'characters/butler.png'
+const butlerHeight = 178
 export function sceneArt(s: Run, i: number) {
   const room = rooms[i]
   const list = [
@@ -33,6 +35,7 @@ export function sceneArt(s: Run, i: number) {
     'walls/' + room.id + '.png',
   ]
   if (s.scene === i) list.push(sheet(s.victim))
+  if (i === diningRoom) list.push(butlerArt)
   for (const d of night(s).deaths) if (d.room === i) list.push(sheet(d.guest))
   return list
 }
@@ -56,7 +59,7 @@ export async function warm(s: Run) {
 }
 export type Target = Point & {
   id: number
-  kind: 'body' | 'search' | 'ask'
+  kind: 'body' | 'search' | 'ask' | 'butler'
   name: string
   top: number
   w: number
@@ -97,7 +100,7 @@ export function targets(s: Run, positions: Point[] = places): Target[] {
       y: positions[i].y,
       id: g,
       kind: 'ask',
-      name: guestName(g),
+      name: guestName(s, g),
       w: 90,
       top: positions[i].y - 151,
       done: s.asked.includes(g),
@@ -114,9 +117,15 @@ export function targets(s: Run, positions: Point[] = places): Target[] {
       w: 172,
       id: body.guest,
       kind: 'body',
-      name: guestName(body.guest),
+      name: guestName(s, body.guest),
       done: body.examined,
       hot: true,
+    })
+  // Staff have no cast index, guest movement or entry in the suspect register.
+  if (r === diningRoom)
+    list.push({
+      kind: 'butler', id: -2, name: 'Mr Pritchard', x: 896, y: 512, top: 512 - butlerHeight - 32, w: 75,
+      done: false, hot: false,
     })
   return list
 }
@@ -265,6 +274,7 @@ export class Stage {
   private c: CanvasRenderingContext2D
   private backdrop = document.createElement('canvas')
   private lighting = document.createElement('canvas')
+  private litProps = new Map<ObjectArt, HTMLCanvasElement>()
   private backgroundReady = false
   private shadows = new Map<ObjectArt, ReturnType<typeof ground>>()
   private hero = actor(591, 551)
@@ -279,6 +289,7 @@ export class Stage {
   private select: (target: Target) => void
   private room = -1
   private windows: ReturnType<typeof roomWindows> = []
+  private dust: ReturnType<typeof roomDust> = []
   private rats: ReturnType<typeof cellarRats> = []
   private current?: Run
   keys = new Set<string>()
@@ -309,6 +320,7 @@ export class Stage {
       this.hero = actor(591, 547)
       this.room = s.room
       this.windows = roomWindows(rooms[s.room].id)
+      this.dust = roomDust(rooms[s.room].id, this.windows)
       this.rats = rooms[s.room].id === 'cellar' ? cellarRats() : []
       this.backgroundReady = false
       this.cancel()
@@ -332,8 +344,8 @@ export class Stage {
     let destination = p
     if (item) {
       const offset =
-        item.kind === 'body' ? 107 : item.kind === 'ask' ? -83 : item.x < 350 ? 87 : item.x > 820 ? -85 : 0
-      destination = { x: item.x + offset, y: item.y + (item.kind === 'ask' ? 18 : 55) }
+        item.kind === 'body' ? 107 : item.kind === 'butler' ? 73 : item.kind === 'ask' ? -83 : item.x < 350 ? 87 : item.x > 820 ? -85 : 0
+      destination = { x: item.x + offset, y: item.y + (item.kind === 'butler' ? -69 : item.kind === 'ask' ? 18 : 55) }
     }
     this.path = route(this.room, this.hero, destination)
     const point = this.path.at(-1)
@@ -341,6 +353,12 @@ export class Stage {
   }
   hit(p: Point) {
     return hitTarget(this.markers, p)
+  }
+  pinVisible(m: Target) {
+    if (m.kind === 'body' || m.kind === 'butler' || this.markers[this.hover] === m) return true
+    // Measure from the nearest point along the base, including the ends of long tables.
+    const dx = Math.max(0, Math.abs(this.hero.x - m.x) - m.w / 2)
+    return Math.hypot(dx, this.hero.y - m.y) <= 110
   }
   nearest() {
     return [...this.markers].sort((a, b) => distance(a, this.hero) - distance(b, this.hero))[0]
@@ -393,7 +411,7 @@ export class Stage {
     } else if (this.pending) {
       const p = this.pending
       a.face = direction(p.x - a.x, p.y - a.y)
-      if (p.kind === 'ask' || p.done) {
+      if (p.kind === 'ask' || p.kind === 'butler' || p.done) {
         this.pending = undefined
         this.select(p)
       } else {
@@ -475,8 +493,20 @@ export class Stage {
     shade.addColorStop(1, '#07040b00')
     c.fillStyle = shade
     c.fillRect(0, 211, 1100, 130)
-    lightRoom(c, this.lighting.getContext('2d')!, r.id, this.windows)
-    this.backgroundReady = !!(ready && rug.complete && rug.naturalWidth)
+    const lighting = this.lighting.getContext('2d')!
+    lightRoom(c, lighting, r.id, this.windows)
+    const fixture = art('lighting/' + r.id + '-ceiling-' + r.light + '.png')
+    if (fixture.naturalWidth) {
+      // Keep the fixtures above tall furnishings but behind the cast.
+      const w = (fixture.width / fixture.height) * 109
+      lighting.save()
+      lighting.globalCompositeOperation = 'destination-over'
+      for (const x of fixtureCenters) lighting.drawImage(fixture, x - w / 2, -9, w, 109)
+      lighting.restore()
+    }
+    c.drawImage(this.lighting, 0, 0)
+    this.litProps.clear()
+    this.backgroundReady = !!(ready && rug.complete && rug.naturalWidth && fixture.naturalWidth)
   }
   private shadow(x: number, y: number, w: number) {
     const c = this.c
@@ -491,7 +521,7 @@ export class Stage {
       img = art(sheet(g))
     if (!img.naturalWidth) return
     const size = img.naturalWidth / 4
-    // The prone cells span the same 270px as the standing figures.
+    // Prone figures are already scaled and centered in frame 16 by the packer.
     const h = g === -1 ? heroSize(a.y) : 165 + (a.y - 430) * 0.09
     this.shadow(a.x, a.y, dead ? 116 : 56)
     c.save()
@@ -548,6 +578,7 @@ export class Stage {
     c.setTransform(1.5, 0, 0, 1.5, 0, 0)
     c.drawImage(this.backdrop, 0, 0, 1100, 600)
     drawRain(c, this.windows, t, motion)
+    if (motion) drawDust(c, this.dust, t)
     if (this.destination) {
       const { point, age, opacity } = this.destination
       drawDestination(c, point.x, point.y, motion ? age : 0, opacity)
@@ -560,15 +591,21 @@ export class Stage {
       }
     }
     r.items.forEach((p, i) => {
+      if (p.sound === 'stove' || p.sound === 'fire') {
+        const flicker = Math.sin(t * 9) + 0.5 * Math.sin(t * 17)
+        this.glow(p.x, p.y - 50, 153 + 13 * flicker, '#ff811446')
+      }
       drawables.push({
         y: p.y,
         paint: () => {
           const img = art(p.path)
           if (!img.naturalWidth) return
-          const w = img.naturalWidth / p.frames
           if (!img.complete) return
           if (!this.shadows.has(p)) this.shadows.set(p, ground(p, img))
           const { surface, lift } = this.shadows.get(p)!
+          if (!this.litProps.has(p)) this.litProps.set(p, lightProp(img, p, lift, this.lighting))
+          const lit = this.litProps.get(p)!
+          const w = lit.width / p.frames
           c.drawImage(surface, p.x - p.w / 2 - 50, p.y - p.h)
           c.save()
           if (this.hover === i && i < 4) {
@@ -576,11 +613,11 @@ export class Stage {
             c.shadowBlur = 14
           }
           c.drawImage(
-            img,
+            lit,
             (Math.floor(t * 6) % p.frames) * w,
             0,
             w,
-            img.height,
+            lit.height,
             p.x - p.w / 2,
             p.y - p.h + lift,
             p.w,
@@ -588,10 +625,6 @@ export class Stage {
           )
           c.restore()
           if (motion && p.path.endsWith('/champagne-tower.png')) drawChampagne(c, p, lift, t)
-          if (p.sound === 'stove' || p.sound === 'fire') {
-            const flicker = Math.sin(t * 9) + 0.5 * Math.sin(t * 17)
-            this.glow(p.x, p.y - 50, 153 + 13 * flicker, '#ff811446')
-          }
           if (p.sound === 'music') {
             c.fillStyle = '#fff0a2'
             c.font = '24px Georgia'
@@ -607,23 +640,21 @@ export class Stage {
       npc.top = a.y - 151
       drawables.push({ y: a.y, paint: () => this.person(id, a) })
     })
+    const butler = this.markers.find((m) => m.kind === 'butler')
+    if (butler) drawables.push({
+      y: butler.y,
+      paint: () => {
+        const sprite = art(butlerArt)
+        if (!sprite.naturalWidth) return
+        this.shadow(butler.x, butler.y, 58)
+        const h = butlerHeight + Math.sin(t * 1.6) * 0.7
+        c.drawImage(sprite, butler.x - butler.w / 2, butler.y - h, butler.w, h)
+      },
+    })
     const body = this.markers.find((m) => m.kind === 'body')
     if (body) drawables.push({ y: body.y, paint: () => this.person(body.id, actor(body.x, body.y), true) })
     drawables.push({ y: this.hero.y, paint: () => this.person(-1, this.hero) })
     drawables.sort((a, b) => a.y - b.y).forEach((d) => d.paint())
-    for (const x of fixtureCenters) {
-      const img = art('lighting/' + r.id + '-ceiling-' + r.light + '.png')
-      if (img.naturalWidth) {
-        const w = (img.width / img.height) * 109
-        c.drawImage(img, x - w / 2, -9, w, 109)
-      }
-    }
-    c.drawImage(this.lighting, 0, 0)
-    if (playing)
-      for (let i = 0; i < 48; i++) {
-        c.fillStyle = 'rgba(255,227,151,' + (0.22 + 0.19 * Math.sin(i + t)) + ')'
-        c.fillRect((i * 229 + Math.cos(i + t * 0.6) * 16) % 1100, 600 - ((i * 167 + t * 9) % 600), 2, 2)
-      }
     const walking = playing && this.hero.walking
     const footfall = walking && this.hero.steps >= this.nextFootfall
     if (!walking) this.nextFootfall = this.hero.steps

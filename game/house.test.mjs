@@ -34,7 +34,7 @@ test('Learning a lead never changes a search marker or names the furnishing in t
 
 test('A guest in front of a furnishing can be questioned without searching it', () => {
   const s = generate(12, 0, 0)
-  s.room = rooms.findIndex((r) => r.name === 'Dining Hall')
+  s.room = rooms.findIndex((r) => r.name === 'Dining Room')
   const table = rooms[s.room].items.find((p) => p.name === 'Banquet table')
   const markers = targets(s, [{ x: table.x, y: table.y + 105 }])
   const p = { x: table.x, y: table.y - 46 }

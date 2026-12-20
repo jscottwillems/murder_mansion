@@ -8,7 +8,7 @@ import {
   laterReport,
   known,
   interviewNote,
-  cast,
+  guestName,
 } from './case.ts'
 import { rooms, roomOf } from './house.ts'
 import { advanceNight, canStrike, deathOf, locate, occupants } from './night.ts'
@@ -104,7 +104,7 @@ test('Every paid turn preserves the cast, escape route, room capacity and deduct
     assert.ok(n.deaths.length > 0 && n.deaths.length <= 4)
     const all = []
     for (s.room = 0; s.room < rooms.length; s.room++) {
-      const people = targets(s).filter((m) => m.kind !== 'search')
+      const people = targets(s).filter((m) => m.kind === 'ask' || m.kind === 'body')
       empty ||= !people.length
       group ||= occupants(s, s.room).length > 1
       assert.ok(people.length <= 3)
@@ -148,7 +148,7 @@ test('A death preserves the transcript and a lost lead is recovered only on exam
   }
   assert.deepEqual(conversation(s, a).past, past)
   assert.equal(known(s, 2), false)
-  assert.ok(interviewNote(s).includes('belongings of ' + cast[b].name))
+  assert.ok(interviewNote(s).includes('belongings of ' + guestName(s, b)))
   const before = s.elapsed
   assert.ok(investigate(s, 'body', b))
   assert.equal(known(s, 2), true)

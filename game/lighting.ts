@@ -1,4 +1,4 @@
-import type { rooms } from './house.ts'
+import type { ObjectArt, rooms } from './house.ts'
 import type { roomWindows } from './rain.ts'
 
 type RoomId = (typeof rooms)[number]['id']
@@ -175,6 +175,54 @@ const lighting: Record<RoomId, Lighting> = {
   },
 }
 
+// Sample once on entry. Most dust is faint, with a few more motes visible
+// in the light below each fixture and in the shafts from the windows.
+export function roomDust(id: RoomId, windows: Windows) {
+  function mote(x: number, y: number, color: string, opacity: number) {
+    const depth = Math.random()
+    return {
+      x, y, color, opacity,
+      radius: 0.55 + depth * 0.65,
+      drift: 12 + depth * 16,
+      speed: 0.14 + Math.random() * 0.22,
+      phase: Math.random() * Math.PI * 2,
+    }
+  }
+  const light = lighting[id]
+  const dust = Array.from({ length: 84 }, () =>
+    mote(Math.random() * 1100, Math.random() * 600, '#fff1ce', 0.32),
+  )
+  for (const x of fixtureCenters) {
+    for (let i = 0; i < 9; i++)
+      dust.push(mote(x + (Math.random() - 0.5) * light.spill, 95 + Math.random() * 165, '#ffe5a8', 0.52))
+  }
+  if (light.sky) {
+    for (const { center } of windows) {
+      for (let i = 0; i < 4; i++) {
+        const y = 130 + Math.random() * 180
+        const x = center + (y - 215) * light.sky.slant + (Math.random() - 0.5) * 106
+        dust.push(mote(x, y, '#e3f4ff', 0.42))
+      }
+    }
+  }
+  return dust
+}
+
+export function drawDust(c: Context, dust: ReturnType<typeof roomDust>, t: number) {
+  c.save()
+  for (const m of dust) {
+    const a = t * m.speed + m.phase
+    const x = m.x + m.drift * Math.sin(a) + 4 * Math.sin(a * 2.3)
+    const y = m.y + m.drift * Math.cos(a * 0.73) + 3 * Math.sin(a * 1.9)
+    c.fillStyle = m.color
+    c.globalAlpha = m.opacity * (0.6 + 0.4 * Math.sin(a * 2.1 + m.phase))
+    c.beginPath()
+    c.arc(x, y, m.radius, 0, Math.PI * 2)
+    c.fill()
+  }
+  c.restore()
+}
+
 function pool(c: Context, x: number, y: number, rx: number, ry: number, color: string) {
   c.save()
   c.translate(x, y)
@@ -252,8 +300,23 @@ function moonlight(c: Context, mask: Context, windows: Windows, sky: NonNullable
   for (const { center } of windows) pool(c, center, 123, 116, 198, sky.color)
 }
 
-// Build once per room. The backdrop receives the stronger light and shadows.
-// A transparent layer carries softer spill over moving actors and furniture.
+// Bake the same light into each frame of a furnishing, preserving its alpha.
+// This lets an actor pass in front of the light or behind the lit furnishing.
+export function lightProp(img: HTMLImageElement, p: ObjectArt, lift: number, lighting: HTMLCanvasElement) {
+  const sheet = document.createElement('canvas')
+  const w = Math.ceil(p.w * 1.5)
+  sheet.width = w * p.frames
+  sheet.height = Math.ceil(p.h * 1.5)
+  const c = sheet.getContext('2d')!
+  c.drawImage(img, 0, 0, sheet.width, sheet.height)
+  c.globalCompositeOperation = 'source-atop'
+  for (let i = 0; i < p.frames; i++) {
+    c.drawImage(lighting, p.x - p.w / 2, p.y - p.h + lift, p.w, p.h, i * w, 0, w, sheet.height)
+  }
+  return sheet
+}
+
+// Build once per room. Only the scenery receives the light overlay.
 export function lightRoom(c: Context, front: Context, id: RoomId, windows: Windows) {
   const light = lighting[id]
   front.clearRect(0, 0, 1100, 600)

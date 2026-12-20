@@ -6,58 +6,134 @@ import { voices } from './voices.ts'
 import { keepsakes } from './keepsakes.ts'
 import { papers } from './papers.ts'
 import { witnesses } from './witnesses.ts'
+import { drawNames, givenNames, type NamePool } from './names.ts'
 
 export type FreeQuestion = 'host' | 'show' | 'account' | 'keepsake' | 'register'
 export type InterviewAction = FreeQuestion | 'ask' | 'press' | 'confront'
 
-function guest(id: keyof typeof voices, name: string, role: string, gait: number) {
-  return { id, name, role, gait, voice: voices[id] }
+function guest(id: keyof typeof voices, legacyName: string, pool: NamePool, role: string, gait: number) {
+  return { id, legacyName, pool, role, gait, voice: voices[id] }
 }
-// Order is part of the saved case format.
+// Cast order is part of the saved case format. Name pools follow the character artwork.
 export const cast = [
-  guest('accountant', 'Otis Bell', 'Estate accountant', 0.84),
-  guest('antiquarian', 'Felix Crow', 'Antiques dealer', 0.73),
-  guest('chauffeur', 'Jack Vale', 'Chauffeur', 1.23),
-  guest('columnist', 'Iris West', 'Society columnist', 1.05),
-  guest('correspondent', 'Ruth Hart', 'Foreign correspondent', 1.12),
-  guest('curator', 'Ada Finch', 'Botanical curator', 0.91),
-  guest('debutante', 'Clara Wynn', 'Debutante', 1.32),
-  guest('magician', 'Silas Pike', 'Stage magician', 1.18),
-  guest('surgeon', 'Edwin Moss', 'Retired surgeon', 0.67),
-  guest('vocalist', 'Viola Reed', 'Singer', 0.98),
+  guest('accountant', 'Otis Bell', 'male', 'Accountant', 0.84),
+  guest('antiquarian', 'Felix Crow', 'male', 'Antiques dealer', 0.73),
+  guest('chauffeur', 'Jack Vale', 'male', 'Chauffeur', 1.23),
+  guest('columnist', 'Iris West', 'female', 'Society columnist', 1.05),
+  guest('correspondent', 'Robert Hart', 'male', 'Foreign correspondent', 1.12),
+  guest('curator', 'Ada Finch', 'female', 'Botanical curator', 0.91),
+  guest('debutante', 'Clara Wynn', 'female', 'Debutante', 1.32),
+  guest('magician', 'Silas Pike', 'male', 'Stage magician', 1.18),
+  guest('surgeon', 'Edwin Moss', 'male', 'Retired surgeon', 0.67),
+  guest('vocalist', 'Viola Reed', 'female', 'Singer', 0.98),
 ]
 
 export const methods = [
   [
     'Letter opener',
-    'There’s a narrow stab wound below the ribs. A silver blade lies under the body. A scrap of envelope is still caught between the blade and its ivory handle.',
+    'A narrow wound below the ribs matches the silver blade under the body. A scrap of envelope is caught between the blade and its ivory handle.',
+    'a cry',
+    'I’d brought the silver letter opener. I stabbed {first} just below the ribs.',
   ],
   [
     'Bell cord',
     'A deep red groove runs round the neck. The braid left its pattern in the skin. A length of matching cord lies nearby, with a brass pull at one end.',
+    'a scuffle',
+    'I’d cut down a bell cord. I slipped it round {first}’s neck from behind and pulled.',
   ],
   [
     'Poisoned port',
-    'A wine glass has tipped over by the victim’s hand. White crystals cling to the bowl. The other glasses from the same bottle of port are clear.',
+    'You smell port on the victim’s breath. White crystals cling to the inside of the fallen glass. The second glass of port and the bottle are both clear.',
+    'the clink of a falling glass',
+    'I poured two glasses of port. I put poison in one and handed it to {first}.',
+  ],
+  [
+    'Bronze statuette',
+    'The fatal blow left a crescent above the ear. A small bronze horse lies on its side. Blood fills the matching chip in its heavy base.',
+    'a heavy thud',
+    'I picked up the bronze horse from the mantel in the hall. I hit {first} with the base.',
+  ],
+  [
+    'Hatpin',
+    'A long steel pin has pierced the heart. Only a jet bead shows above the fabric. A matching pin still holds the ribbon on a hat left beside the body.',
+    'a short gasp',
+    'I took a hat from the cloakroom and pulled out a pin. When {first} leaned in to speak, I pushed it through the coat.',
   ],
 ] as const
 export const motives = [
   [
-    'Silence a witness',
-    'The victim was due to give evidence against the killer in court on Monday.',
-    'Withdraw your statement. If the jury hears what you saw that night, I’ll go to prison. I won’t let you get as far as the witness box.',
+    'Hide a theft',
+    'The killer stole £200 from the hospital collection. The victim had found the bank receipt bearing the thief’s signature.',
+    'You’ve got the bank receipt. Give it back and I’ll replace the £200 I took from the collection. If the police see my signature, I’ll go to prison.',
   ],
   [
-    'Collect a debt',
-    'The victim had £500 in cash but refused to repay a loan. The killer took the money from the body.',
-    'I saw you count out five hundred pounds at the card table. You told me you couldn’t spare a penny. Pay back what you borrowed in March or I’ll take it off you myself.',
+    'Avenge a death',
+    'The victim sent Tom Ellis back into the burning mill for the payroll. The killer blamed the victim for Tom’s death.',
+    'You told the inquest Tom ran back in to save a child. I know you sent him in for the payroll. Tonight you’re going to tell me why that money was worth his life.',
   ],
   [
-    'Protect a child',
-    'The victim planned to tell a newspaper where a nine-year-old girl was hiding from her father. The killer wanted to keep her safe.',
-    'She’s only nine. You know what her father will do if he finds her. Tell that newspaper where she lives and I’ll kill you.',
+    'End blackmail',
+    'The victim had been using stolen files from a private investigator’s office to demand money from the killer every Friday.',
+    'You’ve had ten shillings from me every Friday since you found my file. I’m done paying for your silence. I want my file back, including all the copies.',
   ],
 ] as const
+// The invitation brought all ten guests here. The later letter was meant
+// for the victim alone. Each opening describes a different copy of the invitation.
+const openings = [
+  {
+    title: 'The unsigned invitation',
+    cue: 'Each card arrived by post with a blank space where the host’s name should have been.',
+    trace: 'On the back of the unsigned card, the victim wrote',
+  },
+  {
+    title: 'The midnight deadline',
+    cue: 'The invitations asked for a written account by midnight.',
+    trace: 'In the victim’s pocket you find the start of a statement',
+  },
+  {
+    title: 'The missing photograph',
+    cue: 'Each card came with a photograph of the mansion. Someone had cut a figure out of the upstairs window.',
+    trace: 'On the back of the photograph, the victim wrote',
+  },
+  {
+    title: 'The newspaper clipping',
+    cue: 'Each invitation was folded around the same cutting from the Chronicle.',
+    trace: 'In the margin of the cutting, the victim wrote',
+  },
+  {
+    title: 'The hand delivery',
+    cue: 'A messenger delivered all ten cards in person and asked for a signature at every door.',
+    trace: 'The victim made a note on the invitation',
+  },
+]
+const disputes = [
+  {
+    invitation: 'I have the original bank records for the hospital collection.',
+    note: 'The hospital collection came to £800. Only £600 reached the bank. I finally have the signed receipt.',
+    appointment: 'The writer promised to return the missing money. {first} wanted to give them that chance.',
+    background:
+      'Last winter these ten raised money for the village hospital. Tonight someone put the bank records out for them to inspect. I heard an argument over the total.',
+  },
+  {
+    invitation: 'There is new evidence about the death of Tom Ellis in the mill fire.',
+    note: 'I lied at the inquest. Tonight I’ll tell them why Tom Ellis went back into the mill.',
+    appointment: '{first} wanted to explain what happened to Tom before anyone went back to the coroner.',
+    background:
+      'All ten gave evidence after the mill burned. Tom Ellis died going back inside. The inquest said he was looking for a child. Someone wanted that finding reconsidered.',
+  },
+  {
+    invitation: 'The private files stolen from the enquiry agency have been recovered.',
+    note: 'Someone knows I made copies of the private files. I’ll collect one last payment tonight.',
+    appointment: '{first} expected one last payment in exchange for a file.',
+    background:
+      'A private investigator kept files on people in the village. These ten were named in his records. After the break-in, several people began paying to keep their secrets out of the papers.',
+  },
+]
+export function invitation(s: Run) {
+  return '“Join me for dinner at Rookwood Hall at eight. ' + disputes[s.motive].invitation + '”'
+}
+export const background = (s: Run) => disputes[s.motive].background
+
 export const labels = ['Leather glove', 'Brass stair key', 'Sealed letter']
 // Each pair is a column of evidence.png, ordered top to bottom.
 const pairs = [
@@ -73,12 +149,7 @@ export const ranks = [
     'Compare your evidence with the register and cross off guests you can rule out.',
   ],
   ['Inspector', 80, 'Brass lens', 'Use the eye button to spot traces of hidden documents.'],
-  [
-    'Chief Inspector',
-    210,
-    'Pocket watch',
-    'Your first question to each of the first two guests costs no time.',
-  ],
+  ['Chief Inspector', 210, 'Pocket watch', 'The first two witness statements cost no time.'],
   [
     'Superintendent',
     390,
@@ -89,7 +160,7 @@ export const ranks = [
     'Commissioner',
     620,
     'Witness report',
-    'The steward gives you an extra search location when you examine the body.',
+    'The butler gives you an extra search location when you examine the body.',
   ],
 ] as const
 export const modes = ['Standard', 'Professional', 'Express']
@@ -112,11 +183,27 @@ export type Profile = {
 export function rookie(): Profile {
   return { xp: 0, wins: 0, cases: 0, pages: [], best: 0, streak: 0 }
 }
-export function generate(seed: number, mode: number, level: number) {
-  let n = seed
+export type PreviousCase = {
+  killer: number
+  victim: number
+  motive: number
+  // Older completed cases saved only the three fields above.
+  method?: number
+  scene?: number
+  opening?: number
+  names?: string[]
+  witnesses?: number[]
+  recent?: { victims: number[]; scenes: number[]; openings: number[] }
+}
+export function generate(seed: number, mode: number, level: number, previous?: PreviousCase) {
+  // A repeated seed should also reroll the evidence, not just skip excluded guests.
+  let n = previous ? seed ^ Math.imul(previous.victim + 1, 0x9e3779b9) : seed
+  // Mulberry32 mixes nearby seeds before the first draw (the victim).
   function pick(max: number) {
-    n = (Math.imul(n, 1664525) + 1013904223) >>> 0
-    return Math.floor((n / 4294967296) * max)
+    n = (n + 0x6d2b79f5) | 0
+    let t = Math.imul(n ^ (n >>> 15), 1 | n)
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t)
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * max)
   }
   function shuffle<T>(values: T[]) {
     const a = [...values]
@@ -126,10 +213,26 @@ export function generate(seed: number, mode: number, level: number) {
     }
     return a
   }
-  const order = shuffle(cast.map((_, i) => i))
-  const victim = order.pop()!
-  const [killer, first, second] = shuffle(order)
-  const [scene, a, b] = shuffle(rooms.map((_, i) => i))
+  const remember = (last: number | undefined, older: number[] | undefined, limit: number) =>
+    last === undefined ? [] : [last, ...(older ?? [])].slice(0, limit)
+  const recent = {
+    victims: remember(previous?.victim, previous?.recent?.victims, 4),
+    scenes: remember(previous?.scene, previous?.recent?.scenes, 3),
+    openings: remember(previous?.opening, previous?.recent?.openings, 2),
+  }
+  function draw(values: readonly unknown[], exclude: (number | undefined)[]) {
+    const options = values.map((_, i) => i).filter((i) => !exclude.includes(i))
+    return options[pick(options.length)]
+  }
+  const victim = draw(cast, recent.victims)
+  const killer = draw(cast, [victim, previous?.killer])
+  const order = shuffle(cast.map((_, i) => i).filter((i) => i !== victim))
+  const witnesses = shuffle(order.filter((g) => g !== killer && !previous?.witnesses?.includes(g))).slice(
+    0,
+    2,
+  )
+  const scene = draw(rooms, recent.scenes)
+  const [a, b] = shuffle(rooms.map((_, i) => i).filter((i) => i !== scene))
   const spots = [scene, a, b].map((r) => 4 * r + pick(4))
   const pages = rooms.map((_, r) =>
     shuffle([0, 1, 2, 3].map((i) => r * 4 + i)).find((i) => !spots.includes(i))!,
@@ -155,9 +258,16 @@ export function generate(seed: number, mode: number, level: number) {
     pages,
     truth,
     traits,
-    method: pick(3),
-    motive: pick(3),
-    witnesses: [first, second],
+    method: draw(methods, [previous?.method]),
+    motive: draw(motives, [previous?.motive]),
+    opening: draw(openings, recent.openings),
+    recent,
+    names: drawNames(
+      cast.map((g) => g.pool),
+      previous?.names,
+      pick,
+    ),
+    witnesses,
     elapsed: 0,
     body: false,
     searched: [] as number[],
@@ -169,11 +279,16 @@ export function generate(seed: number, mode: number, level: number) {
     confronted: [] as number[],
     struck: [] as number[],
     visits: [scene],
+    butlerNotes: [] as { index?: number; prompt: string; reply: string }[],
     history: {} as Record<number, InterviewAction[]>,
     choice: -1,
   }
 }
 export type Run = ReturnType<typeof generate>
+export function previousCase(s: Run): PreviousCase {
+  const { killer, victim, motive, method, scene, opening, recent, names, witnesses } = s
+  return { killer, victim, motive, method, scene, opening, recent, names, witnesses }
+}
 export const evidence = (s: Run) => s.spots.map((p) => s.searched.includes(p))
 export const documents = (s: Run) => s.pages.filter((p) => s.searched.includes(p))
 export const time = (s: Run, offset = 0) => {
@@ -190,12 +305,59 @@ export function price(s: Run, kind: TimedAction | FreeQuestion, id: number) {
   if (kind === 'ask' && s.level >= 2 && s.asked.length < 2) return 0
   if (kind === 'body' && deathOf(s, id)) return 0
   const rates: Partial<Record<TimedAction | FreeQuestion, number>> = costs[s.mode]
-  const adjustment = kind === 'search' ? furnishing(id).searchAdjustment ?? 0 : 0
+  const adjustment = kind === 'search' ? (furnishing(id).searchAdjustment ?? 0) : 0
   const duration = (rates[kind] ?? 0) + adjustment
   // A last action can use the remaining minutes, even on saves made with older rates.
   return Math.min(duration, dawn - s.elapsed)
 }
-export const guestName = (i: number) => cast[i].name
+export const guestName = (s: Run, i: number) => s.names?.[i] ?? cast[i].legacyName
+
+// Earlier runs drew the correspondent from the wrong pool. Preserve surnames and
+// all valid identities, even when the affected guest has already been interviewed.
+export function restoreGuestNames(s: Run) {
+  if (!s.names) return
+  cast.forEach(({ pool, legacyName }, i) => {
+    const [first, last] = guestName(s, i).split(' ')
+    const reserved = legacyName.split(' ')[0]
+    if (first !== reserved && !givenNames[pool].includes(first)) s.names[i] = reserved + ' ' + last
+  })
+}
+
+export const openingFor = (s: Run) => openings[s.opening] ?? openings[0]
+export function assignment(s: Run) {
+  return (
+    'Mr Pritchard, the butler, called you to investigate the murder of ' +
+    guestName(s, s.victim) +
+    ' in the ' +
+    rooms[s.scene].name +
+    '. You arrive at midnight. The other nine guests have agreed to stay until six.'
+  )
+}
+function aboutVictim(s: Run, line: string) {
+  const name = guestName(s, s.victim)
+  const [first, surname] = name.split(' ')
+  return line.replaceAll('{victim}', name).replaceAll('{first}', first).replaceAll('{surname}', surname)
+}
+function aboutGuest(s: Run, g: number, line: string) {
+  const name = guestName(s, g)
+  const [given, last] = name.split(' ')
+  return line
+    .replaceAll('{guest}', name)
+    .replaceAll('{given}', given)
+    .replaceAll('{initial}', given[0])
+    .replaceAll('{last}', last)
+}
+function personalEffect(s: Run) {
+  const effect = keepsakes[cast[s.victim].id]
+  const friend = cast.findIndex((g) => g.id === effect.guest)
+  const format = (line: string) => aboutGuest(s, friend, aboutVictim(s, line))
+  return {
+    friend,
+    detail: format(effect.detail),
+    question: format(effect.question),
+    reply: format(effect.reply),
+  }
+}
 const hidingPlace = (s: Run, p: number) =>
   s.mode ? observations[p][0] : observations[p][2] + ' ' + furnishing(p).name.toLowerCase()
 export function lead(s: Run, i: number) {
@@ -208,12 +370,12 @@ export function lead(s: Run, i: number) {
   }
   if (!s.body) return 'Examine the body · ' + rooms[s.scene].name
   const g = s.witnesses[i - 1]
-  return (deathOf(s, g) ? 'Examine ' : 'Question ') + guestName(g) + ' · ' + rooms[locate(s, g)].name
+  return (deathOf(s, g) ? 'Examine ' : 'Question ') + guestName(s, g) + ' · ' + rooms[locate(s, g)].name
 }
 export function objective(s: Run) {
   if (s.elapsed >= dawn) return 'Review your notes and make your accusation.'
   if (!s.body) return 'Examine the body · ' + rooms[s.scene].name
-  if (s.mode === 0) return 'Who killed ' + guestName(s.victim) + '?'
+  if (s.mode === 0) return 'Who killed ' + guestName(s, s.victim) + '?'
   const missing = evidence(s).indexOf(false)
   if (missing < 0) return 'Open Guests in your journal. Who matches all three clues?'
   return known(s, missing) ? 'Investigate the ' + roomOf(s.spots[missing]) : lead(s, missing)
@@ -221,8 +383,8 @@ export function objective(s: Run) {
 export function interviewNote(s: Run) {
   if (s.mode !== 0 || !s.body || s.elapsed >= dawn) return ''
   const pending = s.witnesses.filter((g) => !s.asked.includes(g))
-  const names = pending.filter((g) => !deathOf(s, g)).map(guestName)
-  const lost = pending.filter((g) => deathOf(s, g)?.examined === false).map(guestName)
+  const names = pending.filter((g) => !deathOf(s, g)).map((g) => guestName(s, g))
+  const lost = pending.filter((g) => deathOf(s, g)?.examined === false).map((g) => guestName(s, g))
   return [
     names.length ? 'Interview ' + names.join(' and ') + '.' : '',
     lost.length ? 'Examine the belongings of ' + lost.join(' and ') + '.' : '',
@@ -254,24 +416,10 @@ export function laterReport(s: Run, g: number) {
   const opening = scenes[rooms[d.room].id]
   const i = s.witnesses.indexOf(g)
   if (i === -1 || s.asked.includes(g)) return opening
-  const spot = s.spots[i + 1]
-  const place = hidingPlace(s, spot) + ' in the ' + roomOf(spot)
-  const note =
-    i === 0
-      ? 'I saw someone run from the ' +
-        rooms[s.scene].name +
-        '. I followed. They hid something ' +
-        place +
-        '.'
-      : 'Just before midnight, ' +
-        guestName(s.victim) +
-        ' hid something ' +
-        place +
-        '. I promised to keep watch.'
-  return opening + ' On the back of a dance card you find a note addressed to you. “' + note + '”'
+  return opening + ' You find a statement written for you. “' + testimony(s, g) + '”'
 }
 export function report(s: Run) {
-  const [key, letter] = s.witnesses.map(guestName)
+  const [key, letter] = s.witnesses.map((g) => guestName(s, g))
   const fibres = evidence(s)[0]
     ? 'The threads in the victim’s fist match the glove lining you found.'
     : 'There are threads between the victim’s fingers. You spot a wisp of the same colour ' +
@@ -280,26 +428,32 @@ export function report(s: Run) {
   const witness =
     s.level >= 4
       ? key +
-        ' told the steward that the fleeing guest hid something ' +
+        ' saw the fleeing guest hide a bundle ' +
         hidingPlace(s, s.spots[1]) +
         ' in the ' +
         roomOf(s.spots[1]) +
         '.'
-      : key + ' saw someone run from the room.'
+      : key + ' saw someone run from the ' + rooms[s.scene].name + '.'
   const interviews = interviewNote(s)
   return (
     methods[s.method][1] +
     '\n' +
+    openingFor(s).trace +
+    ', “' +
+    disputes[s.motive].note +
+    '”' +
+    '\n' +
     fibres +
     '\n' +
-    keepsakes[cast[s.victim].id].detail +
+    personalEffect(s).detail +
     '\n' +
+    'Mr Pritchard took down two reports while waiting for you. ' +
     witness +
     ' ' +
     letter +
     ' spoke to ' +
-    guestName(s.victim) +
-    ' earlier in the evening.' +
+    guestName(s, s.victim) +
+    ' shortly after eleven.' +
     (interviews ? '\n' + interviews : '')
   )
 }
@@ -316,12 +470,30 @@ function witnessSpot(s: Run, g: number) {
   const role = topic(s, g)
   return role === 'keyLead' ? s.spots[1] : role === 'noteLead' ? s.spots[2] : s.pages[s.order.indexOf(g)]
 }
+export function greeting(s: Run, g: number) {
+  const hello = aboutGuest(s, g, cast[g].voice.greeting)
+  if (topic(s, g) === 'keyLead') {
+    const sound = methods[s.method][2]
+    return hello + ' I heard ' + sound + ' in the ' + rooms[s.scene].name + '. Then someone came running out.'
+  }
+  if (topic(s, g) === 'noteLead')
+    return (
+      hello +
+      ' I spoke to ' +
+      guestName(s, s.victim) +
+      ' just after eleven. Someone had asked to meet in private.'
+    )
+  return hello
+}
 export function question(s: Run, g: number) {
   if (topic(s, g) === 'pageLead') return papers[cast[g].id].prompt
-  if (!s.body || s.beforeReport?.includes(g)) return 'What do you remember about the game tonight?'
+  if (!s.body || s.beforeReport?.includes(g))
+    return topic(s, g) === 'keyLead'
+      ? 'Did you get a look at the person who ran past?'
+      : 'What did you see before the meeting?'
   return topic(s, g) === 'keyLead'
-    ? 'What did you see outside the ' + rooms[s.scene].name + '?'
-    : 'When did you last speak to ' + guestName(s.victim) + '?'
+    ? 'Who ran out of the ' + rooms[s.scene].name + '?'
+    : 'When did you last speak to ' + guestName(s, s.victim) + '?'
 }
 
 export function testimony(s: Run, g: number) {
@@ -330,10 +502,7 @@ export function testimony(s: Run, g: number) {
   const line = { keyLead: witnesses[id].flight, noteLead: witnesses[id].meeting, pageLead: papers[id].reply }[
     topic(s, g)
   ]
-  const firstWard = s.asked.find((i) => topic(s, i) === 'pageLead')
-  const introduce = topic(s, g) === 'pageLead' && (firstWard === undefined || g === firstWard)
-  return (introduce ? line.replace('Miss Ward', 'Miss Ward, the village schoolmistress,') : line)
-    .replaceAll('{victim}', guestName(s.victim))
+  return aboutVictim(s, line)
     .replaceAll('{scene}', rooms[s.scene].name)
     .replaceAll('{place}', hidingPlace(s, p) + ' in the ' + roomOf(p))
 }
@@ -347,8 +516,8 @@ export function showEvidence(s: Run, g: number) {
       return { prompt: witness.keyQuestion, reply: witness.keyAnswer }
     case 'noteLead':
       return {
-        prompt: witness.letterQuestion.replace('{victim}', guestName(s.victim)),
-        reply: witness.letterAnswer,
+        prompt: aboutVictim(s, witness.letterQuestion),
+        reply: aboutVictim(s, witness.letterAnswer + ' ' + disputes[s.motive].appointment),
       }
     case 'pageLead':
       return { prompt: papers[id].show, reply: papers[id].answer }
@@ -405,12 +574,12 @@ export function finding(s: Run, p: number) {
   const [lining, key, seal] = s.truth.map((t) => t.toLowerCase())
   if (i === 0) {
     const match = s.body
-      ? 'The loose threads match the ones in ' + guestName(s.victim) + '’s fist.'
+      ? 'The loose threads match the ones in ' + guestName(s, s.victim) + '’s fist.'
       : 'A few long threads still cling to the seam.'
     return (
-      'The guests wore black leather gloves to hide their rings during the game. A strip of leather has been torn from this cuff, leaving the ' +
+      'The guests wore black leather gloves to handle the records without leaving fingerprints. This torn cuff exposes the ' +
       lining +
-      ' lining exposed. ' +
+      ' lining. ' +
       match
     )
   }
@@ -423,20 +592,22 @@ export function finding(s: Run, p: number) {
       s.truth[1][0] +
       '” for the ' +
       key +
-      '. A strip of black leather is wound round the shaft. ' +
+      '. The two stair gates lead to private writing rooms. A strip of black leather is wound round the key. ' +
       link +
       ' A fleck of red wax clings to the teeth.'
     )
   }
   if (i === 2)
     return (
-      'The envelope is addressed to ' +
-      guestName(s.victim) +
-      '. A ' +
+      'This is a second message, addressed only to ' +
+      guestName(s, s.victim) +
+      '. The flap has been slit open beside the seal. A ' +
       seal +
       ' is pressed into the red wax. A piece is missing from the rim. ' +
       (evidence(s)[1] ? 'The chip of wax on the stair key fits the break exactly. ' : '') +
-      'The writer asks for a private meeting before midnight, then adds, “' +
+      '“Meet me alone in the ' +
+      rooms[s.scene].name +
+      ' at a quarter past eleven. ' +
       motives[s.motive][2] +
       '”'
     )
@@ -451,20 +622,31 @@ function challenge(s: Run) {
     lining +
     ' lining. The key opens the ' +
     stair +
-    '. The seal on the threat is a ' +
+    '. The writer used a ' +
     seal +
-    '. Do all three match your entry?'
+    ' stamp. Did you arrange that meeting?'
+  )
+}
+
+export function reconstruction(s: Run) {
+  const [lining, stair, seal] = s.truth.map((t) => t.toLowerCase())
+  return aboutVictim(
+    s,
+    '{first} tore the attacker’s glove, pulling out strands of ' +
+      lining +
+      '. The missing strip of leather was wrapped around a key to the ' +
+      stair +
+      '. Wax on that key came from the ' +
+      seal +
+      ' seal on the letter arranging the private meeting. Only ' +
+      guestName(s, s.killer) +
+      ' signed for all three.',
   )
 }
 
 export function confrontation(s: Run, g: number) {
   const guest = cast[g]
-  if (g === s.killer)
-    return (
-      guest.voice.admission.replace('{victim}', guestName(s.victim)) +
-      ' ' +
-      guest.voice.reasons[s.motive].replaceAll('{first}', guestName(s.victim).split(' ')[0])
-    )
+  if (g === s.killer) return aboutVictim(s, 'Yes. I killed {victim}. ' + guest.voice.stories[s.motive][3])
   const i = s.traits[g].findIndex((trait, j) => trait !== s.truth[j])
   const [lining, key, seal] = s.traits[g].map((t) => t.toLowerCase())
   const objection = [
@@ -476,12 +658,22 @@ export function confrontation(s: Run, g: number) {
 }
 
 function account(s: Run) {
-  const act = [
-    'I brought the silver letter opener from the writing table. I drove it in just below the ribs.',
-    'I cut down a bell cord before we met. I came up behind them and pulled it tight. I kept pulling even after they fell.',
-    'I put poison in one of the two glasses of port. For a moment I couldn’t remember which was mine. Then I saw the powder on the rim.',
-  ][s.method]
-  return act + ' ' + cast[s.killer].voice.aftermath
+  const act = methods[s.method][3]
+  const deaths = s.night?.deaths ?? []
+  const later =
+    deaths.length === 1
+      ? ' I thought ' + guestName(s, deaths[0].guest) + ' had seen me. That’s why I killed again.'
+      : deaths.length
+        ? ' I went after the others because I thought they’d seen me.'
+        : ''
+  return aboutVictim(
+    s,
+    act +
+      ' {first} tore my glove trying to hold on to me. I hid it in the room. My key still had wax on it from prising the stamp loose. I wrapped it in the torn cuff and hid it on my way out.' +
+      later +
+      ' ' +
+      cast[s.killer].voice.aftermath,
+  )
 }
 
 export type Exchange = { action: InterviewAction; prompt: string; reply: string }
@@ -491,21 +683,26 @@ export type Exchange = { action: InterviewAction; prompt: string; reply: string 
 export function conversation(s: Run, g: number) {
   const v = cast[g].voice,
     order = pastTurns(s, g)
+  const [answer, followUp, detail] = v.stories[s.motive]
   const turns: Exchange[] = [
     { action: 'ask', prompt: question(s, g), reply: testimony(s, g) },
-    { action: 'host', prompt: v.opener, reply: v.host },
+    { action: 'host', prompt: v.opener, reply: aboutVictim(s, answer) },
   ]
-  const effect = keepsakes[cast[s.victim].id]
-  if (s.body && effect.guest === cast[g].id)
+  const effect = personalEffect(s)
+  if (s.body && effect.friend === g)
     turns.unshift({ action: 'keepsake', prompt: effect.question, reply: effect.reply })
   const exhibit = showEvidence(s, g)
   if (exhibit) turns.push({ action: 'show', ...exhibit })
   if (canFollowUp(s, g) || order.includes('press'))
-    turns.push({ action: 'press', prompt: v.followUp, reply: v.secret })
+    turns.push({
+      action: 'press',
+      prompt: aboutVictim(s, followUp),
+      reply: aboutVictim(s, detail),
+    })
   if ((evidence(s).every(Boolean) && !s.confronted.includes(g)) || order.includes('register'))
     turns.unshift({
       action: 'register',
-      prompt: 'Did you sign for your own packet at the door?',
+      prompt: 'Did you keep the gloves, key and stamp you signed for?',
       reply: v.register,
     })
   if (canConfront(s, g)) turns.push({ action: 'confront', prompt: challenge(s), reply: confrontation(s, g) })
@@ -539,7 +736,7 @@ export function investigate(s: Run, kind: TimedAction, id: number) {
   if (s.elapsed >= dawn) return false
   const cost = price(s, kind, id)
   if (kind === 'body') {
-    if (s.body || s.room !== s.scene) return false
+    if (id !== s.victim || s.body || s.room !== s.scene) return false
     s.body = true
   } else {
     if (kind === 'search' ? Math.floor(id / 4) !== s.room : locate(s, id) !== s.room || deathOf(s, id))

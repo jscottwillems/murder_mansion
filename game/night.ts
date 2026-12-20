@@ -1,5 +1,5 @@
 import type { Run } from './case.ts'
-import { rooms } from './house.ts'
+import { diningRoom, rooms } from './house.ts'
 
 export const dawn = 6 * 60
 
@@ -102,6 +102,7 @@ function choosePrey(s: Run) {
       g !== s.killer &&
       !deathOf(s, g) &&
       room !== s.room &&
+      room !== diningRoom &&
       room !== s.scene &&
       preservesAlternatives(s, g) &&
       !n.deaths.some((d) => d.room === room) &&
@@ -130,6 +131,7 @@ export function canStrike(s: Run, g: number, minute: number, together: number) {
     rooms[r] !== undefined &&
     r === locate(s, s.killer) &&
     r !== s.room &&
+    r !== diningRoom &&
     r !== s.scene &&
     !n.deaths.some((d) => d.room === r) &&
     !deathOf(s, g) &&

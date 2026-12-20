@@ -7,6 +7,11 @@ import '@fontsource/bodoni-moda/latin-400.css'
 import './style.css'
 import './menu.css'
 import './journal.css'
+import './reports.css'
+import { titleCoat } from './coat.ts'
+import { titleCrows } from './crows.ts'
+import { titleRoses } from './roses.ts'
+import { titlePuddles } from './puddles.ts'
 import { floorPlan } from './floorPlan.ts'
 import {
   createElement,
@@ -36,12 +41,16 @@ import {
   FileText,
   MapPin,
 } from 'lucide'
-import { rooms, furnishing, roomOf, searchStep } from './house.ts'
+import { askButler, butler, butlerCost, butlerLimit, butlerTopics, questionsLeft } from './butler.ts'
+import { diningRoom, rooms, furnishing, roomOf, searchStep } from './house.ts'
 import { dawn, deathOf, night, type Death } from './night.ts'
 import { clock } from './clock.ts'
 import {
   cast,
+  guestName,
+  restoreGuestNames,
   conversation,
+  greeting,
   type Exchange,
   type InterviewAction,
   investigateFree,
@@ -52,6 +61,10 @@ import {
   costs,
   type TimedAction,
   generate,
+  openingFor,
+  assignment,
+  invitation,
+  previousCase,
   rookie,
   documents,
   evidence,
@@ -62,6 +75,7 @@ import {
   report,
   laterReport,
   finding,
+  reconstruction,
   methods,
   motives,
   resolve,
@@ -70,6 +84,7 @@ import {
   investigate,
   price,
   type Run,
+  type PreviousCase,
   type Profile,
 } from './case.ts'
 import { Sound, type Preferences } from './audio.ts'
@@ -120,7 +135,7 @@ let opener: string | undefined
 const app = get('app')
 const storageKey = 'rookwood.1'
 const practice = new URLSearchParams(location.search).has('practice')
-type Save = { career: Profile; active?: Run; prefs: Preferences }
+type Save = { career: Profile; active?: Run; previous?: PreviousCase; prefs: Preferences }
 let data: Save = {
   career: rookie(),
   prefs: {
@@ -135,7 +150,10 @@ try {
   const raw = localStorage.getItem(storageKey)
   if (raw && !practice) {
     const loaded: Save = JSON.parse(raw)
-    if (loaded.career && loaded.prefs && Array.isArray(loaded.career.pages)) data = loaded
+    if (loaded.career && loaded.prefs && Array.isArray(loaded.career.pages)) {
+      if (loaded.active) restoreGuestNames(loaded.active)
+      data = loaded
+    }
   }
 } catch {
   saved = false
@@ -160,13 +178,59 @@ let suspect = -1,
   weapon = -1,
   reason = -1,
   publish = false
-app.innerHTML = `<div id="home"><div class="rain"></div><section id="menu"></section></div>
+app.innerHTML = `<div id="home"><div class="backdrop" aria-hidden="true"><div class="title-art">
+<div class="clouds"></div>
+<div class="gate-lamp left"></div><div class="gate-lamp right"></div>
+<canvas id="puddles" width="920" height="331"></canvas>
+<div id="lightning"></div><canvas id="crows" width="1672" height="310"></canvas><canvas id="coat"></canvas>
+<canvas id="roses" width="1672" height="301"></canvas></div></div>
+<div class="rain"></div><section id="menu"></section></div>
 <section id="play" hidden><header id="hud"></header><div id="space"><div id="stage">
 <canvas id="scene" width="1650" height="900" aria-label="Rookwood Hall"></canvas><div id="pins"></div>
 </div></div><footer id="bar"></footer></section><div id="veil" hidden></div><div id="toast" role="status"></div>`
 const canvas = get<HTMLCanvasElement>('scene')
+const drawCoat = titleCoat(get<HTMLCanvasElement>('coat'))
+const drawCrows = titleCrows(get<HTMLCanvasElement>('crows'))
+const drawRoses = titleRoses(get<HTMLCanvasElement>('roses'))
+const drawPuddles = titlePuddles(get<HTMLCanvasElement>('puddles'))
+const gateLamps = app.querySelectorAll<HTMLElement>('.gate-lamp')
+const lightning = get('lightning')
 const stage = new Stage(canvas, sound, select)
 const veil = get('veil')
+
+function flickerLamps(seconds: number) {
+  gateLamps.forEach((lamp, i) => {
+    // Separate rhythms keep the flames independent, with an occasional deeper dip.
+    const t = seconds * (1 + i * 0.13) + i * 7
+    const flutter = 0.075 * Math.sin(t * 8) + 0.05 * Math.sin(t * 17.3) + 0.025 * Math.sin(t * 27)
+    const dip = Math.max(0, Math.sin(t * 2.2) * Math.cos(t * 3.1)) ** 4
+    lamp.style.setProperty('--light', (1 + flutter - 0.23 * dip).toFixed(3))
+  })
+}
+
+let nextFlash = 3
+function updateLightning(dt: number) {
+  nextFlash -= dt
+  if (nextFlash > 0) return
+  nextFlash = 6 + Math.random() * 6
+
+  // Favor the larger cloud bank to the left of the moon.
+  const x = (Math.random() < 0.7 ? 53 : 82) + Math.random() * 10
+  lightning.style.setProperty('--strike', x + '%')
+  const peak = 0.5 + Math.random() * 0.45
+  const duration = 460 + Math.random() * 300
+  const frames = [
+    { opacity: 0, offset: 0 },
+    { opacity: peak, offset: 0.06, easing: 'ease-out' },
+    { opacity: peak * 0.21, offset: 0.24 },
+  ]
+  if (Math.random() < 0.4) {
+    frames.push({ opacity: peak * 0.8, offset: 0.3, easing: 'ease-out' })
+  }
+  frames.push({ opacity: peak * 0.09, offset: 0.55 }, { opacity: 0, offset: 1 })
+  lightning.animate(frames, duration)
+}
+
 let timer = 0
 function toast(line: string) {
   get('toast').textContent = line
@@ -180,7 +244,7 @@ function home() {
   get('home').hidden = false
   get('menu').innerHTML = `
   <h1><span>Murder</span> <span>Mansion</span></h1>
-  <div class="subtitle">The Rookwood Ball</div>
+  <div class="subtitle">The Rookwood Invitation</div>
   <nav class="choices" aria-label="Main menu">
   ${data.active ? button('resume', 'Continue case') : ''}
   ${button('setup', 'New case')}
@@ -217,7 +281,7 @@ function show(key: string, kicker: string, title: string, body: string, style = 
     : '<div class="rule" aria-hidden="true"></div>'
   actionStart = undefined
   const heading =
-    key === 'journal'
+    key === 'journal' || key === 'result'
       ? ''
       : `<div class="kicker">${kicker}</div><h2>${title}</h2>${divider}`
   veil.innerHTML = `<section role="dialog" aria-modal="true" aria-label="${title}" class="panel ${style}" data-panel="${key}">
@@ -255,17 +319,22 @@ function dismiss() {
   else if (back === 'journal') journal()
   else close()
 }
-const briefing =
-  'Sir Edgar Rooke hired you to guard him at his masked ball. While you stood watch, ten guests entered the private wing. No one else had access.'
+// Preview the actual draw. Only entering the mansion can replace an unfinished case.
+let draft: Run
 function setup() {
+  if (panel !== 'setup') {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+    draft = generate(seed, mode, rank(data.career.xp), data.active ?? data.previous)
+  } else draft.mode = mode
+  const opening = openingFor(draft)
   const rates = costs[mode]
   show(
     'setup',
     'Rookwood Hall · Autumn 1931',
-    'Nine suspects',
+    opening.title,
     `
-    <p>${briefing}</p>
-    <p>Each guest had to deliver an unsigned message without being recognised. At midnight the steward opened the doors and found one guest dead. The killer is still among them and may strike again. The bridge reopens at six.</p>
+    <p>Ten guests received the same unsigned invitation. ${invitation(draft)} ${opening.cue} No one knows who owns the mansion.</p>
+    <p>${assignment(draft)}</p>
     <div class="row modes" role="group" aria-label="Difficulty">${modes.map((m, i) => (i === 2 && rank(data.career.xp) < 3 ? '' : choice('mode:' + i, m, i === mode))).join('')}</div>
     <div class="mode-info" aria-live="polite"><strong>Searches ${rates.search - searchStep}–${rates.search + searchStep} min · Statements ${rates.ask} min</strong>${mode ? 'Witnesses describe hiding places indirectly. Match the clues to the guest register.' : 'The scene report names the guests to interview. Follow their leads and compare the clues with the guest register.'}</div>
     ${data.active ? '<p class="warn">A new case replaces your unfinished one. You keep your rank, XP and collected pages.</p>' : ''}
@@ -291,7 +360,7 @@ function career() {
     <p class="muted">Finish a case to bank XP from clues and pages. Solve it quickly for a bonus. You keep each promotion.</p>
     ${ranks[l + 1] ? `<div class="promotion"><progress aria-label="Progress to next rank" value="${p.xp - ranks[l][1]}" max="${ranks[l + 1][1] - ranks[l][1]}"></progress>${ranks[l + 1][1] - p.xp} XP to ${ranks[l + 1][0]}</div>` : ''}
     ${ranks.map(([title, xp, item, detail], i) => `<div class="entry ${i === l ? 'current' : ''} ${i <= l ? 'gold' : ''}">${icon(i <= l ? 'Award' : 'Lock')}<div><strong>${title} · ${xp} XP</strong><br>${item} — ${detail}</div></div>`).join('')}
-    ${p.pages.length ? button('archive', 'Read the Blue Case', 'Archive') : ''}`,
+    ${p.pages.length ? button('archive', 'Read the house papers', 'Archive') : ''}`,
     'wide',
     playing ? 'pause' : '',
   )
@@ -303,13 +372,14 @@ function help() {
     'How to play',
     `
     <ol class="instructions">
-      <li><strong>Examine the body</strong>Click the skull to learn how the victim died and whom to question. Click a guest to talk or a magnifying glass to search. You can also walk with WASD or the arrow keys and press E to interact.</li>
+      <li><strong>Examine the body</strong>Click the skull to learn how the victim died and whom to question. Click a guest to talk or a furnishing to search. Move closer or hover over either to see the time cost. Use WASD or the arrow keys to walk and E to interact.</li>
       <li><strong>Follow the leads</strong>Press M to find guests and travel. Guests move as you investigate. Travel, reading and free questions stop the clock.</li>
       <li><strong>Watch the clock</strong>The gold ring shows how much time you have until six. Check the cost before you act. A quick follow-up takes less time than a confrontation. Your last action can use the remaining minutes.</li>
       <li><strong>Watch for further attacks</strong>The killer seeks out isolated guests and won’t strike in your room. If a witness dies, examine their belongings for free. Their notes may preserve a lead.</li>
-      <li><strong>Compare the clues</strong>Press J and open Guests. Match your three clues to the steward’s record of what each guest received. Click a name to cross it off.</li>
+      <li><strong>Compare the clues</strong>Press J and open Guests. Match your three clues to the butler’s record of what each guest received. Click a name to cross it off.</li>
       <li><strong>Make one accusation</strong>Identify the weapon and motive for the first murder. At six the search ends, but you can still review your journal and accuse.</li>
-      <li><strong>The Blue Case</strong>Some guests came on a private errand. Find three documents in one night and decide whether to take them to the press.</li>
+      <li><strong>Ask the butler</strong>Mr Pritchard answers up to ${butlerLimit} questions per case in the Dining Room. Each costs the full statement rate. After examining the victim, you can spend one question on a room hint if you still need a lead. You can review answers for free in your journal.</li>
+      <li><strong>House papers</strong>Blue envelopes hold copies of the orders for tonight. Find three to ask the Chronicle to investigate who arranged the dinner. This is optional.</li>
     </ol>`,
     'wide',
     playing ? 'pause' : '',
@@ -353,9 +423,7 @@ function transition(next: Run, i: number, swap: () => void) {
   ).then(() => warm(next))
 }
 function start(resume = false) {
-  const next = resume
-    ? data.active!
-    : generate(crypto.getRandomValues(new Uint32Array(1))[0], mode, rank(data.career.xp))
+  const next = resume ? data.active! : draft
   transition(next, next.room, () => enter(next))
 }
 function enter(next: Run) {
@@ -377,6 +445,9 @@ function timeCost(minutes: number, verb?: string) {
   return `<small class="time-cost">${dial}${label}${verb ? '' : `<em>Ends ${time(s, minutes)}</em>`}</small>`
 }
 function pin(m: Target, i: number) {
+  if (m.kind === 'butler')
+    return `<button class="pin ask butler" aria-labelledby="pin-name-${i}" data-key="pin:${i}">
+      <i>${icon('MessageCircle')}</i><span id="pin-name-${i}">${m.name}<small>Butler · ${questionsLeft(s) && s.elapsed < dawn ? butlerCost(s) + ' min' : 'Closed'}</small></span></button>`
   const verb = { body: 'examine', search: 'search', ask: 'question' }[m.kind]
   const later = m.kind === 'body' && m.id !== s.victim
   const cost = price(s, m.kind, m.id)
@@ -421,6 +492,7 @@ function positionPins() {
   const pins = get('pins').children
   stage.markers.forEach((m, i) => {
     const el = pins[i] as HTMLElement
+    el.toggleAttribute('hidden', !stage.pinVisible(m))
     if (m.kind !== 'ask' && el.style.left) return
     el.style.left = m.x / 11 + '%'
     el.style.top = Math.max(34, m.top) / 6 + '%'
@@ -434,7 +506,7 @@ function map() {
     `${floorPlan(s, icon('MapPin'), icon('Search'))}
     <div class="map-key"><span>${icon('MapPin')} You are here</span><span>${icon('Search')} Furnishings searched</span>
     <span>† Dead</span><span>${icon('Clock')} Guests move as time passes</span></div>
-    <div class="map-guide">Choose a room to travel.${s.mode === 0 ? '' : ` <strong>${objective(s)}</strong>`}</div>`,
+    <div class="map-guide">Choose a room to travel. Butler · ${butlerStatus()}${s.mode === 0 ? '' : ` <strong>${objective(s)}</strong>`}</div>`,
   )
 }
 function travel(i: number) {
@@ -452,16 +524,16 @@ function scan() {
   sound.cue('glass')
   toast('The lens reveals blue fibres. Search the ' + furnishing(s.pages[r]).name.toLowerCase() + '.')
 }
-function charge(kind: TimedAction, id: number) {
+function charge(kind: TimedAction | 'butler', id: number) {
   const prior = s.elapsed
   const count = night(s).deaths.length
-  if (investigate(s, kind, id)) {
+  if (kind === 'butler' ? askButler(s, id) : investigate(s, kind, id)) {
     save()
     actionStart = prior
     const deaths = night(s).deaths.slice(count)
     if (deaths.length) {
       for (const death of deaths) {
-        bulletin += `<p role="status" class="death-notice">${icon('Skull')} The steward reports that ${cast[death.guest].name} was found dead in the ${rooms[death.room].name}.</p>`
+        bulletin += `<p role="status" class="death-notice">${icon('Skull')} ${guestName(s, death.guest)} has been found dead in the ${rooms[death.room].name}.</p>`
         if (suspect === death.guest) suspect = -1
       }
       sound.cue('hour')
@@ -483,6 +555,7 @@ function furnishingArt(id: number) {
   </span>`
 }
 function select(m: Target) {
+  if (m.kind === 'butler') return talkButler()
   if (!m.done && s.elapsed >= dawn && !(m.kind === 'body' && m.id !== s.victim)) return accuse()
   if (m.kind === 'ask') return talk(m.id)
   const fresh = charge(m.kind, m.id)
@@ -492,16 +565,17 @@ function select(m: Target) {
       show(
         'body',
         'Further murder · ' + rooms[s.room].name,
-        cast[m.id].name,
+        guestName(s, m.id),
         `<div class="quote">${portrait(m.id)}<p>${laterReport(s, m.id)}</p></div>
         ${button('close', 'Continue', 'ArrowRight', 'primary')}`,
+        'report',
       )
       return
     }
     show(
       'body',
       'Victim · ' + rooms[s.scene].name,
-      cast[s.victim].name,
+      guestName(s, s.victim),
       `
       <div class="quote">${portrait(s.victim)}<p>${methods[s.method][1]}</p></div><div class="sceneNotes">${report(
         s,
@@ -511,7 +585,7 @@ function select(m: Target) {
         .map((text) => '<p>' + text + '</p>')
         .join('')}</div>
       ${s.mode === 0 ? '' : `<p class="gold">${objective(s)}</p>`}${button('close', 'Continue', 'ArrowRight', 'primary')}`,
-      'wide',
+      'report wide',
     )
     return
   }
@@ -522,11 +596,49 @@ function select(m: Target) {
   show(
     'search',
     item ? 'Evidence · ' + item.detail : page ? 'Document found' : 'No evidence found',
-    item ? item.name : m.name,
+    item ? item.name : page ? 'The house papers' : m.name,
     `
     ${item ? clueArt(item) : furnishingArt(m.id)}
+    <div class="source-line">${rooms[s.room].name}${item || page ? ' · ' + m.name : ''}</div>
     <p>${finding(s, m.id)}</p>${page || s.mode !== 0 || s.elapsed === dawn ? `<p class="muted">${page ? archiveHint() : objective(s)}</p>` : ''}
     ${button('close', 'Continue', 'ArrowRight', 'primary')}`,
+    page ? 'report house-paper' : 'report',
+  )
+}
+const staffPortrait = `<span class="portrait staff" aria-hidden="true" style="--face:url('${portraitRoot}butler.webp');--expression:0%"></span>`
+function butlerStatus() {
+  if (s.elapsed >= dawn) return 'Interviews ended at six.'
+  const left = questionsLeft(s)
+  if (!left) return 'No questions left. Review his answers in Statements.'
+  return `${left} ${left === 1 ? 'question' : 'questions'} left · ${butlerCost(s)} min per question.`
+}
+function talkButler(index?: number) {
+  if (s.room !== diningRoom) return
+  if (index !== undefined && !charge('butler', index)) return
+  const last = s.butlerNotes?.at(-1)
+  const topics = butlerTopics(s)
+  const welcome = topics.length
+    ? 'I can answer two questions before I have to see to the guests, Detective. What would you like to know?'
+    : 'It’s six, Detective. I must see the guests out.'
+  const menu = topics
+    .map((turn) =>
+      button(
+        'butler:' + turn.index,
+        '<span>' + turn.prompt + '</span>' + timeCost(butlerCost(s)),
+        turn.index ? 'CircleHelp' : 'Search',
+      ),
+    )
+    .join('')
+  const hint = !s.body && topics.length
+    ? ' Examine the victim first to ask for a room hint.'
+    : topics.some((t) => t.index === 0) ? ' One question can be a room hint.' : ''
+  show(
+    'talk', 'Butler · Dining Room', butler,
+    `${last ? '<p class="asked">' + last.prompt + '</p>' : ''}
+    <div class="quote">${staffPortrait}<p>“${last?.reply ?? welcome}”</p></div>
+    <p class="gold">${butlerStatus()}${hint}</p>
+    ${menu ? '<nav>' + menu + '</nav>' : ''}${button('close', 'End conversation', 'ArrowRight', 'plain')}`,
+    'interview',
   )
 }
 const interviewIcons = {
@@ -539,7 +651,7 @@ const interviewIcons = {
   confront: 'Fingerprint',
   account: 'BookOpen',
 } as const
-function transcript(turns: Exchange[]) {
+function transcript(turns: Pick<Exchange, 'prompt' | 'reply'>[]) {
   return turns
     .map((t) => `<div class="statement"><strong>${t.prompt}</strong><br>“${t.reply}”</div>`)
     .join('')
@@ -554,19 +666,21 @@ function talk(g: number, response?: InterviewAction) {
     .map(({ action, prompt }) => {
       const duration = price(s, action, g)
       const cost = duration ? timeCost(duration) : '<small>Free</small>'
-      return button(action + ':' + g, '<span>' + prompt + '</span>' + cost, interviewIcons[action])
+      const optional = (action === 'ask' || action === 'show') && !s.witnesses.includes(g)
+      const topic = optional ? '<small>House papers · Optional</small>' : ''
+      return button(action + ':' + g, '<span>' + topic + prompt + '</span>' + cost, interviewIcons[action])
     })
   const previous = past.length
-    ? `<details class="history"><summary>Earlier in this interview</summary><p>“${guest.voice.greeting}”</p>${transcript(past.slice(0, -1))}</details>`
+    ? `<details class="history"><summary>Earlier in this interview</summary><p>“${greeting(s, g)}”</p>${transcript(past.slice(0, -1))}</details>`
     : ''
   const expression =
     last?.action === 'confront' || last?.action === 'account' ? 3 : response ? 2 : last ? 1 : 0
   show(
     'talk',
     guest.role,
-    guest.name,
+    guestName(s, g),
     `${last ? '<p class="asked">' + last.prompt + '</p>' : ''}
-    <div class="quote">${portrait(g, expression)}<p>“${last?.reply ?? guest.voice.greeting}”</p></div>
+    <div class="quote">${portrait(g, expression)}<p>“${last?.reply ?? greeting(s, g)}”</p></div>
     ${previous}
     ${s.elapsed === dawn ? '<p class="muted">It’s six. You can still review this interview in your journal.</p>' : '<nav>' + options.join('') + '</nav>'}
     ${button('close', 'End interview', 'ArrowRight', 'plain')}`,
@@ -575,20 +689,17 @@ function talk(g: number, response?: InterviewAction) {
 }
 function archiveHint() {
   const remaining = 3 - documents(s).length
-  if (remaining === 3) return 'No documents collected.'
-  const discovery =
-    'Miss Ward, the village schoolmistress, split her evidence against Sir Edgar between nine blue envelopes. She hid them separately so one discovery couldn’t cost her the whole story. Her reporter is stranded across the river.'
   if (remaining <= 0)
-    return 'You have enough pages to expose Sir Edgar. Choose whether to publish them when you accuse.'
-  if (s.elapsed === dawn) return 'You needed three pages from this case to expose Sir Edgar.'
-  return (
-    (remaining === 2 ? discovery + ' ' : '') +
-    'Find ' +
-    (remaining === 1 ? 'one more page' : 'two more pages') +
-    ' tonight to expose Sir Edgar’s blackmail to the press.'
-  )
+    return 'You have enough documents for the Chronicle to investigate who arranged the dinner. Decide whether to share them when you accuse.'
+  if (s.elapsed === dawn) return 'The Chronicle needs three house papers from this case to investigate.'
+  return 'The former housekeeper hid copies of the orders for tonight in nine blue envelopes, one per room. Find ' +
+    (remaining === 3 ? 'three pages' : remaining === 1 ? 'one more page' : 'two more pages') +
+    ' to take the story to the Chronicle. These papers are separate from the murder evidence.'
 }
 function statements() {
+  const notes = s.butlerNotes?.length
+    ? `<div class="entry">${staffPortrait}<div><strong>${butler} · Butler</strong>${transcript(s.butlerNotes)}</div></div>`
+    : ''
   const guests = new Set([
     ...Object.keys(s.history ?? {}).map(Number),
     ...s.asked,
@@ -596,16 +707,16 @@ function statements() {
     ...s.pressed,
   ])
   return (
-    Array.from(guests, (g) => {
+    notes + Array.from(guests, (g) => {
       const guest = cast[g]
-      return `<div class="entry">${portrait(g)}<div><strong>${guest.name} · ${guest.role}</strong>
-      <div class="statement">“${guest.voice.greeting}”</div>
+      return `<div class="entry">${portrait(g)}<div><strong>${guestName(s, g)} · ${guest.role}</strong>
+      <div class="statement">“${greeting(s, g)}”</div>
       ${transcript(conversation(s, g).past)}</div></div>`
     }).join('') || '<p>Interview a guest to record their answers here.</p>'
   )
 }
 function deathEntry(d: Death) {
-  const name = cast[d.guest].name
+  const name = guestName(s, d.guest)
   const place = rooms[d.room].name
   return `<div class="entry">${icon('Skull')}<div><strong>${name} · ${place} · ${time(s, d.minute - s.elapsed)}</strong><br>
     ${d.examined ? laterReport(s, d.guest) : 'Found dead. Examine the body for free.'}</div>
@@ -616,17 +727,19 @@ function journal() {
   const victim = cast[s.victim]
   const scene = rooms[s.scene].name
   const papers = documents(s)
-  const tabs = ['Leads', 'Guests', 'Statements', papers.length ? 'Blue Case' : 'Documents']
+  const tabs = ['Leads', 'Guests', 'Statements', 'House']
   const headings = [
     'Scene notes',
     'Guest register',
     'Witness statements',
-    papers.length ? 'Miss Ward’s papers' : 'Documents',
+    'House papers',
   ]
   const sections = [
-    `<p class="assignment">Sir Edgar Rooke hired me to guard him at the ball. Ten guests entered the private wing to deliver unsigned messages in disguise. No one else had access.</p>
+    `<p class="assignment">${assignment(s)}</p>
+    <p>All ten guests received the same unsigned invitation. ${invitation(s)} ${openingFor(s).cue} The owner’s identity is unknown.</p>
+    <div class="entry">${staffPortrait}<div><strong>Mr Pritchard · Dining Room</strong><br>${butlerStatus()}</div>${small('room:' + diningRoom, 'Go to the Dining Room', 'MapPin')}</div>
     ${s.body ? `<p>${report(s).replaceAll('\n', '<br>')}</p>` :
-      `<div class="entry first-lead">${icon('Search')}<div>Examine the body in the ${scene} to find out how ${victim.name} died.</div>${small('room:' + s.scene, 'Go to ' + scene, 'MapPin')}</div>`}
+      `<div class="entry first-lead">${icon('Search')}<div>Examine the body in the ${scene} to find out how ${guestName(s, s.victim)} died.</div>${small('room:' + s.scene, 'Go to ' + scene, 'MapPin')}</div>`}
     ${night(s).deaths.map(deathEntry).join('')}
     ${s.spots
       .map((p, i) => {
@@ -638,13 +751,13 @@ function journal() {
         ${found[i] ? '' : small('room:' + r, 'Go to ' + rooms[r].name, 'MapPin')}</div>`
       })
       .join('')}`,
-    `<p>The steward recorded each guest’s packet here. Each clue reveals a column. Select a name to cross it off or restore it, or a pin to visit.</p>
+    `<p>Mr Pritchard recorded the gloves, stair key and stamp each guest borrowed to examine the records and seal a statement. Each clue reveals one column. Select a name to cross it off or restore it, or a pin to visit.</p>
     <div class="register"><div class="guest"><b>Guest</b>${labels.map((_, i) => '<b>' + (found[i] ? s.truth[i] : 'Clue ' + (i + 1)) + '</b>').join('')}<span></span></div>
     ${s.order
       .map((g) => {
         const struck = s.struck.includes(g)
         const room = locate(s, g)
-        const name = cast[g].name
+        const name = guestName(s, g)
         const guest = deathOf(s, g)
           ? `<strong class="warn">† ${name} · Dead</strong>`
           : `<button data-key="strike:${g}" aria-pressed="${struck}">${portrait(g)}${name}</button>`
@@ -676,9 +789,9 @@ function journal() {
         <div class="snapshot">${portrait(s.victim)}</div>
       </div>
       <div class="case-subject"><div class="imprint">First victim</div>
-        <strong>${victim.name}</strong>
+        <strong>${guestName(s, s.victim)}</strong>
         <div>${victim.role}</div>
-        <em>${scene} · Midnight</em>
+        <em>${scene} · Found at 11:30 pm</em>
       </div>
       <div class="exhibits"><div class="imprint">Evidence &nbsp; ${found.filter(Boolean).length} / 3</div>
         <div class="samples">${found.map((yes, i) => `<div>${yes ? clueArt(exhibit(s, i)) : '<span>?</span>'}
@@ -686,7 +799,7 @@ function journal() {
       </div>
     </section>
     <section class="journal-leaf">
-      <div class="pocket-title">${portrait(s.victim)}<span>Case journal<br><em>${victim.name} · ${scene}</em></span></div>
+      <div class="pocket-title">${portrait(s.victim)}<span>Case journal<br><em>${guestName(s, s.victim)} · ${scene}</em></span></div>
       <div class="leaf-title"><h3>${headings[tab]}</h3><time>${time(s)}</time></div>
       <div class="journal-notes" tabindex="0" role="region" aria-label="${headings[tab]}">${sections[tab]}</div>
       <div class="leaf-foot"><span>— &nbsp; ${tab + 1} &nbsp; —</span>${button('accuse', 'Accuse', 'Scale', 'red')}</div>
@@ -696,16 +809,20 @@ function journal() {
 }
 function accuse() {
   const selectList = (name: string, values: string[], current: number) =>
-    `<label>${name}<select id="${name}"><option value="-1">Choose the ${name.toLowerCase()}</option>${values.map((v, i) => (v ? `<option value="${i}" ${i === current ? 'selected' : ''}>${v}</option>` : '')).join('')}</select></label>`
+    `<label class="form-line">${name}<select id="${name}"><option value="-1">Choose the ${name.toLowerCase()}</option>${values.map((v, i) => (v ? `<option value="${i}" ${i === current ? 'selected' : ''}>${v}</option>` : '')).join('')}</select></label>`
   show(
     'accuse',
-    'First murder · ' + cast[s.victim].name,
+    'Rookwood Hall · Case № ' + String(data.career.cases + 1).padStart(3, '0'),
     'Your accusation',
     `
-    <p>You have one chance. Confirming your accusation ends the case.</p>
+    <div class="incident">${portrait(s.victim)}
+      <div><small>First victim</small><strong>${guestName(s, s.victim)}</strong></div>
+      <div><small>Scene</small>${rooms[s.scene].name} · Found at 11:30 pm</div>
+    </div>
+    <div class="statement-fields">
     ${selectList(
       'Killer',
-      cast.map((g, i) => (i === s.victim || deathOf(s, i) ? '' : g.name)),
+      cast.map((_, i) => (i === s.victim || deathOf(s, i) ? '' : guestName(s, i))),
       suspect,
     )}
     ${selectList(
@@ -718,8 +835,11 @@ function accuse() {
       motives.map((m) => m[0]),
       reason,
     )}
-    ${documents(s).length >= 3 ? `<label><input type="checkbox" id="publish" ${publish ? 'checked' : ''}> Give Miss Ward’s evidence to the reporter</label>` : documents(s).length ? '<p class="muted">' + archiveHint() + '</p>' : ''}
+    </div>
+    ${documents(s).length >= 3 ? `<label class="release"><input type="checkbox" id="publish" ${publish ? 'checked' : ''}> Give the house papers to the Chronicle</label>` : documents(s).length ? '<p class="muted">' + archiveHint() + '</p>' : ''}
+    <p class="final-warning">You have one chance. Confirming your accusation ends the case.</p>
     <div class="row">${button('journal', 'Review notes', 'BookOpen')}${button('submit', 'Confirm accusation', 'Scale', 'red')}</div>`,
+    'report accusation',
   )
 }
 function finish() {
@@ -734,37 +854,71 @@ function finish() {
     publish,
   )
   data.career = next
+  data.previous = previousCase(s)
   delete data.active
   save()
   sound.cue(correct ? 'found' : 'end')
   const unlocked = ranks.slice(s.level + 1, rank(next.xp) + 1)
+  const headline = correct
+    ? 'Rookwood killer caught'
+    : suspect === s.killer
+      ? 'Killer named, case unproven'
+      : 'Wrongful accusation at Rookwood'
+  const killer = cast[s.killer]
+  const deaths = night(s).deaths.map((d) => guestName(s, d.guest))
+  const verdict = (label: string, pick: string, truth: string) => `
+    <div class="verdict-line">
+      <dt>${label}</dt>
+      <dd>
+        ${pick === truth
+          ? `<span role="img" aria-label="Correct">${icon('Check')}</span>`
+          : `<span class="reader-only">Your answer was </span><del>${pick}</del><span class="reader-only">. Correct answer is </span>`}
+        <b>${truth}</b>
+      </dd>
+    </div>`
+  const houseStory = archive
+    ? 'The Chronicle traced the dinner orders to a firm of solicitors. Its partners refused to name their client. The owner of Rookwood Hall remains unknown.'
+    : documents(s).length
+      ? 'The orders stayed in the case file. The identity of the owner remains a mystery.'
+      : ''
   show(
     'result',
-    correct ? 'Case solved' : 'Case unsolved',
-    correct
-      ? 'The killer is caught'
-      : suspect === s.killer
-        ? 'Only part of the truth'
-        : 'A wrongful accusation',
-    `
-    <div class="quote">${portrait(s.killer, 3)}<p><strong>${cast[s.killer].name}</strong> killed ${cast[s.victim].name} in the ${rooms[s.scene].name}. ${motives[s.motive][1]}</p></div>
-    <p>Weapon · ${methods[s.method][0]}<br>Motive · ${motives[s.motive][0]}<br>Evidence · ${s.truth.join(' · ')}</p>
-    ${
-      night(s).deaths.length
-        ? '<p>Further victims · ' +
-          night(s)
-            .deaths.map((d) => cast[d.guest].name)
-            .join(', ') +
-          '</p>'
-        : '<p>No one else died before the accusation.</p>'
-    }
-    ${correct ? '' : `<p class="warn">Your accusation<br>${cast[suspect].name} · ${methods[weapon][0]} · ${motives[reason][0]}</p>`}
-    ${archive ? '<p>When the bridge reopens, you hand the envelopes to the reporter. Miss Ward signs her name beneath the story. Three more families come forward by noon.</p>' : documents(s).length ? '<p>The reporter leaves without the evidence. Miss Ward will have to face Sir Edgar herself.</p>' : ''}
-    <div class="stats"><div><b>+${reward}</b>Case XP</div><div><b>${next.xp}</b>Career XP</div><div><b>${next.streak}</b>Win streak</div></div>
-    ${confession ? '<p class="gold">Includes 15 XP for obtaining a confession</p>' : ''}
-    ${unlocked.map((u) => '<p class="gold">Promoted to ' + u[0] + ' · ' + u[2] + ' unlocked</p>').join('')}
+    '',
+    headline,
+    `<div class="masthead">
+      <div class="engraving" aria-hidden="true"></div>
+      <div class="newspaper-name">The Chronicle</div>
+      <div class="stamp">${correct ? 'Case solved' : 'Case unsolved'}</div>
+    </div>
+    <div class="edition"><span>№ ${String(next.cases).padStart(3, '0')}</span>
+      <span>Rookwood &nbsp; · &nbsp; Autumn 1931</span><span>Special edition</span></div>
+    <h2>${headline}</h2>
+    <div class="news-columns">
+      <figure>${portrait(s.killer, 3)}
+        <figcaption><b>${guestName(s, s.killer)}</b>${killer.role}</figcaption>
+      </figure>
+      <div class="story">
+        <p>${guestName(s, s.killer)} killed ${guestName(s, s.victim)} in the ${rooms[s.scene].name}. ${motives[s.motive][1]}</p>
+        <p>${reconstruction(s)}</p>
+        <p class="casualties">${deaths.length ? 'Further victims · ' + deaths.join(', ') : 'No one else died before the accusation.'}</p>
+      </div>
+      <aside class="verdict">
+        <h3>Your accusation</h3>
+        <dl>${verdict('Killer', guestName(s, suspect), guestName(s, s.killer))}
+          ${verdict('Weapon', methods[weapon][0], methods[s.method][0])}
+          ${verdict('Motive', motives[reason][0], motives[s.motive][0])}
+        </dl>
+      </aside>
+    </div>
+    ${houseStory ? `<div class="house-story"><b>Who owns Rookwood?</b> ${houseStory}</div>` : ''}
+    <div class="case-record">
+      <div class="score"><span><b>+${reward}</b> Case XP</span><span><b>${next.xp}</b> Career XP</span>
+        <span><b>${next.streak}</b> Win streak</span></div>
+      ${confession ? '<div>Includes 15 XP for obtaining a confession</div>' : ''}
+      ${unlocked.map((u) => `<div class="honour">${icon('Award')} Promoted to ${u[0]} · ${u[2]} unlocked</div>`).join('')}
+    </div>
     <div class="row">${button('home', 'Main menu', 'Moon')}${button('again', 'New case', 'Search', 'primary')}</div>`,
-    'wide',
+    'newspaper',
   )
 }
 
@@ -802,7 +956,7 @@ function act(code: string) {
       show(
         'archive',
         'Pages from past cases',
-        'The Blue Case',
+        'The house papers',
         data.career.pages
           .map((i) => '<p><strong>' + rooms[i].name + '</strong> · ' + rooms[i].secret + '</p>')
           .join(''),
@@ -843,6 +997,9 @@ function act(code: string) {
       stage.go(m, m)
       break
     }
+    case 'butler':
+      talkButler(i)
+      break
     case 'host':
     case 'keepsake':
     case 'register':
@@ -981,7 +1138,16 @@ document.addEventListener('visibilitychange', () => {
   sound.update()
 })
 let last = performance.now()
+let lastMotion = last
 function renderFrame(now: number) {
+  // Wingbeats and falling droplets need the full display refresh rate.
+  if (!playing && prefs.motion) {
+    const elapsed = Math.min(0.12, (now - lastMotion) / 1000)
+    drawCrows(elapsed)
+    drawPuddles(elapsed)
+    drawRoses(elapsed)
+  }
+  lastMotion = now
   if (now - last < (playing && !panel ? 14 : 49)) {
     requestAnimationFrame(renderFrame)
     return
@@ -991,7 +1157,14 @@ function renderFrame(now: number) {
   if (playing) {
     stage.draw(s, dt, !panel && !travelling, prefs.motion)
     positionPins()
-  } else sound.tick(-1, { x: 0, y: 0 }, false, dt)
+  } else {
+    if (prefs.motion) {
+      drawCoat(dt)
+      flickerLamps(now / 1000)
+      updateLightning(dt)
+    }
+    sound.tick(-1, { x: 0, y: 0 }, false, dt)
+  }
   requestAnimationFrame(renderFrame)
 }
 home()

@@ -15,6 +15,10 @@ export const files: Record<string, string> = {
   found: 'discovery.mp3',
   end: 'chord.mp3',
 }
+// Keep foreground cues about 4 dB softer without changing the room loops or score.
+const effectsGain = 0.63
+const oneShotGain = 0.55 * effectsGain
+
 // Start just before each heel strike in footsteps.mp3, skipping its quiet lead-in.
 const stepOffsets = [0.59, 1.22, 1.77, 2.36, 2.97, 3.51]
 
@@ -57,8 +61,8 @@ export class Sound {
     const gain = c.createGain()
     const t = c.currentTime
     gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(1.35, t + 0.005)
-    gain.gain.setValueAtTime(1.35, t + 0.18)
+    gain.gain.linearRampToValueAtTime(1, t + 0.005)
+    gain.gain.setValueAtTime(1, t + 0.18)
     gain.gain.linearRampToValueAtTime(0, t + 0.3)
     source.connect(gain).connect(this.master)
     source.start(t, stepOffsets[this.stepIndex], 0.3)
@@ -68,8 +72,8 @@ export class Sound {
     return this.prefs.mute || document.hidden ? 0 : this.prefs.effects / 100
   }
   update() {
-    if (this.master) this.master.gain.value = this.gain()
-    this.oneShots.forEach((a) => (a.volume = this.gain() * 0.55))
+    if (this.master) this.master.gain.value = this.gain() * effectsGain
+    this.oneShots.forEach((a) => (a.volume = this.gain() * oneShotGain))
     if (this.prefs.mute || document.hidden)
       this.loops.forEach((a) => {
         a.pause()
@@ -122,7 +126,7 @@ export class Sound {
     if (!this.gain()) return
     if (['piano', 'note', 'hour', 'found', 'end'].includes(id)) {
       const a = new Audio('./assets/audio/' + files[id])
-      a.volume = 0.55 * this.gain()
+      a.volume = this.gain() * oneShotGain
       this.oneShots.add(a)
       a.onended = a.onerror = () => this.oneShots.delete(a)
       this.play(a)

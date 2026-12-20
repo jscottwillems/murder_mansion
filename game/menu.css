@@ -1,13 +1,117 @@
 /* Title and pause share a single moving selection mark. */
 #home {
-  background:
-    linear-gradient(90deg, #030b13a6, #040c1585 32%, transparent 61%),
-    url('/assets/rookwood.webp') 56% center / cover no-repeat;
+  --focus: 56%;
   display: grid;
   align-items: center;
   isolation: isolate;
-  box-shadow: inset 0 0 10vmin #0008;
   overflow-y: auto;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -2;
+  pointer-events: none;
+}
+/* Keep the animations in the painting's coordinates as the cover crop changes. */
+.title-art {
+  position: absolute;
+  top: 50%;
+  left: var(--focus);
+  translate: calc(-1 * var(--focus)) -50%;
+  width: max(100%, calc(100dvh * 1672 / 941));
+  aspect-ratio: 1672 / 941;
+  background: url('/assets/rookwood.webp') center / 100% 100% no-repeat;
+}
+#coat {
+  position: absolute;
+}
+#crows {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+#roses,
+#puddles {
+  position: absolute;
+  bottom: 0;
+  height: auto;
+}
+#puddles {
+  left: calc(100% * 600 / 1672);
+  width: calc(100% * 920 / 1672);
+}
+.still .clouds,
+.still .gate-lamp,
+.still #puddles,
+.still #roses,
+.still #coat,
+.still #crows,
+.still #lightning {
+  display: none;
+}
+/* The skyline mask keeps both cloud banks behind the trees and roof.
+   Each strip repeats twice for a seamless wind from right to left. */
+.clouds {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1672 / 360;
+  overflow: hidden;
+  mask: url('./sky-mask.webp') center / 100% 100% no-repeat;
+}
+.clouds::before,
+.clouds::after {
+  content: '';
+  position: absolute;
+  inset: 0 -100% 0 0;
+  background: url('./clouds.webp') left top / 50% 200% repeat-x;
+  animation: drift 290s linear infinite;
+}
+.clouds::after {
+  background-position: left bottom;
+  animation-duration: 174s;
+}
+@keyframes drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+/* Vary the painted glass and let the light fall off across the stonework. */
+.gate-lamp {
+  position: absolute;
+  width: calc(100% * 144 / 1672);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  backdrop-filter: brightness(var(--light, 1));
+  mask-image: radial-gradient(ellipse 46% 50%, black 20%, #0009 50%, transparent);
+}
+.gate-lamp.left {
+  left: calc(100% * 822 / 1672);
+  top: calc(100% * 557 / 941);
+}
+.gate-lamp.right {
+  left: calc(100% * 1611 / 1672);
+  top: calc(100% * 550 / 941);
+}
+/* Use the painting's own highlights to light the clouds, roof and wet drive. */
+#lightning {
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  filter: grayscale(1) sepia(0.38) hue-rotate(165deg) brightness(3.2) contrast(1.25);
+  mix-blend-mode: screen;
+  mask-image:
+    radial-gradient(ellipse 26% 38% at var(--strike) 13%, black 4%, transparent),
+    radial-gradient(ellipse 52% 65% at var(--strike) 17%, #0006, transparent),
+    radial-gradient(ellipse 22% 33% at calc(35% + var(--strike) * 0.5) 84%, #0006, transparent);
+  opacity: 0;
+}
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #030b13a6, #040c1585 32%, transparent 61%);
+  box-shadow: inset 0 0 10vmin #0008;
 }
 #menu {
   width: min(46vw, 84dvh, 950px);
@@ -293,10 +397,11 @@ h1 span + span {
 }
 @media (max-aspect-ratio: 6/5) {
   #home {
-    background-position: 73% center;
-    background-image:
-      linear-gradient(0deg, #040c14ed, #040c14a6 52%, #040c1411), url('/assets/rookwood.webp');
+    --focus: 73%;
     align-items: end;
+  }
+  .backdrop::after {
+    background: linear-gradient(0deg, #040c14ed, #040c14a6 52%, #040c1411);
   }
   #menu {
     width: min(94vw, 64dvh);

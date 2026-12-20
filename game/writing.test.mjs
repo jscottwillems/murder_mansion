@@ -2,8 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   cast,
+  guestName,
   conversation,
   generate,
+  greeting,
+  reconstruction,
   report,
   interviewNote,
   question,
@@ -22,6 +25,70 @@ import {
 } from './case.ts'
 import { furnishing, roomOf } from './house.ts'
 import { observations } from './observations.ts'
+
+test('Back-to-back cases change the killer, victim and dispute even when the seed repeats', () => {
+  let last = generate(127, 0, 0)
+  const combinations = new Set()
+  for (let i = 0; i < 5000; i++) {
+    const { killer, victim, motive } = last
+    const previous = { killer, victim, motive }
+    const seed = i % 2 ? last.seed : i * 33191
+    const s = generate(seed, i % 3, i % 5, previous)
+    assert.notEqual(s.killer, killer)
+    assert.notEqual(s.victim, victim)
+    assert.notEqual(s.motive, motive)
+    assert.equal(new Set([s.victim, s.killer, ...s.witnesses]).size, 4)
+    assert.deepEqual(
+      s.order.filter((g) => s.traits[g].every((v, j) => s.truth[j] === v)),
+      [s.killer],
+    )
+    const ending = reconstruction(s)
+    assert.ok(ending.includes(guestName(s, s.killer)))
+    assert.ok(s.truth.every((value) => ending.includes(value.toLowerCase())))
+    combinations.add([s.killer, s.victim, s.motive].join('/'))
+    last = s
+  }
+  assert.equal(combinations.size, cast.length * (cast.length - 1) * motives.length)
+})
+
+test('The victim’s note, interviews, appointment and confession tell the same story for every possible killer', () => {
+  const themes = [
+    [/collection/, /£200/, /missing money/],
+    [/Tom Ellis/, /payroll/, /Tom/],
+    [/private files/, /Friday/, /payment/],
+  ]
+  const seen = new Set()
+  for (let seed = 0; seed < 300; seed++) {
+    const s = generate(seed * 67181, seed % 3, 0)
+    if (seen.has(s.killer)) continue
+    seen.add(s.killer)
+    const guest = s.killer
+    const [runner, meeting] = s.witnesses
+    const accounts = new Set()
+    s.body = true
+    s.asked.push(meeting)
+    s.hosts.push(guest)
+    s.searched.push(...s.spots)
+    for (const [motive, [speech, letter, appointment]] of themes.entries()) {
+      s.motive = motive
+      assert.match(report(s), speech)
+      assert.match(finding(s, s.spots[2]), letter)
+      assert.ok(finding(s, s.spots[2]).includes(roomOf(s.spots[0])))
+      assert.match(showEvidence(s, meeting).reply, appointment)
+      assert.ok(greeting(s, runner).includes(roomOf(s.spots[0])))
+      assert.ok(greeting(s, meeting).includes(guestName(s, s.victim)))
+      const { past, choices } = conversation(s, guest)
+      const follow = choices.find((t) => t.action === 'press')
+      const intro = past.find((t) => t.action === 'host')
+      const lines = [intro.reply, follow.prompt, follow.reply, confrontation(s, guest)]
+      assert.doesNotMatch(lines.join(' '), /[{}]|undefined|null/)
+      assert.match(follow.prompt, /\?$/)
+      for (const line of lines) accounts.add(line)
+    }
+    assert.equal(accounts.size, 4 * motives.length)
+  }
+  assert.equal(seen.size, cast.length)
+})
 
 test('All eight combinations use the matching glove, engraved key and sealed letter', () => {
   // Rows as painted in evidence.png. Each column varies independently.
@@ -71,7 +138,7 @@ test('Each guest can testify about every hiding place in direct and descriptive 
           assert.doesNotMatch(line, /[{}]|undefined|null|\b(the|in|by|a) \1\b/i)
           assert.match(question(s, g), /\?$/)
           assert.doesNotMatch(line, /\b(letter|threat|glove|key|wax|seal|blackmail|blue case|page)\b/i)
-          if (role === 2) assert.ok(line.includes(cast[s.victim].name))
+          if (role === 2) assert.ok(line.includes(guestName(s, s.victim)))
         }
       }
     }
@@ -84,11 +151,11 @@ test('Standard names both witnesses in the report without giving an order or a d
   const [a, b] = s.witnesses
   assert.equal(interviewNote(s), '')
   s.body = true
-  assert.ok(report(s).includes('Interview ' + cast[a].name + ' and ' + cast[b].name + '.'))
-  const goal = 'Who killed ' + cast[s.victim].name + '?'
+  assert.ok(report(s).includes('Interview ' + guestName(s, a) + ' and ' + guestName(s, b) + '.'))
+  const goal = 'Who killed ' + guestName(s, s.victim) + '?'
   assert.equal(objective(s), goal)
   s.asked.push(b)
-  assert.equal(interviewNote(s), 'Interview ' + cast[a].name + '.')
+  assert.equal(interviewNote(s), 'Interview ' + guestName(s, a) + '.')
   s.searched.push(s.spots[0])
   assert.equal(objective(s), goal)
   s.asked.push(a)
@@ -108,11 +175,11 @@ test('Written leads agree with evidence, including searches before examining the
     for (const g of s.order) {
       const response = confrontation(s, g)
       if (g === s.killer) {
-        assert.ok(response.includes('I killed ' + cast[s.victim].name), response)
+        assert.ok(response.includes('I killed ' + guestName(s, s.victim)), response)
         assert.doesNotMatch(response, /[{}]|undefined|null/)
-        const reason = cast[g].voice.reasons[s.motive].replaceAll(
+        const reason = cast[g].voice.stories[s.motive][3].replaceAll(
           '{first}',
-          cast[s.victim].name.split(' ')[0],
+          guestName(s, s.victim).split(' ')[0],
         )
         assert.ok(response.endsWith(reason))
       } else
@@ -130,7 +197,7 @@ test('Written leads agree with evidence, including searches before examining the
     s.elapsed = 360
     assert.match(objective(s), /accusation/)
   }
-  assert.equal(variants.size, 9)
+  assert.equal(variants.size, methods.length * motives.length)
 })
 
 test('Only discoveries from this interview and this case unlock follow-ups', () => {
@@ -149,7 +216,7 @@ test('Only discoveries from this interview and this case unlock follow-ups', () 
         const s = structuredClone(sample)
         const v = cast[g].voice
         assert.doesNotMatch(
-          [v.greeting, v.host, v.followUp, v.secret, question(s, g), report(s)].join(' '),
+          [v.greeting, ...v.stories[s.motive].slice(0, 3), question(s, g), report(s)].join(' '),
           unseen,
         )
         s.room = locate(s, g)
@@ -201,7 +268,7 @@ test('Only discoveries from this interview and this case unlock follow-ups', () 
 test('Personal conversations keep their order and stay available when the last clue is found', () => {
   const victims = new Set(),
     guests = new Set(),
-    motives = new Set()
+    variants = new Set()
   for (let seed = 0; seed < 240; seed++) {
     const s = generate(seed * 75619, seed % 3, 0)
     s.night.ready = 360
@@ -237,9 +304,9 @@ test('Personal conversations keep their order and stay available when the last c
     assert.equal(closed.past.at(-1).action, 'account')
     assert.ok(closed.past.at(-1).reply.endsWith(cast[s.killer].voice.aftermath))
     assert.deepEqual(closed, conversation(JSON.parse(JSON.stringify(s)), s.killer))
-    motives.add(s.motive + '-' + s.method)
+    variants.add(s.motive + '-' + s.method)
   }
   assert.equal(victims.size, 10)
   assert.equal(guests.size, 10)
-  assert.equal(motives.size, 9)
+  assert.equal(variants.size, methods.length * motives.length)
 })

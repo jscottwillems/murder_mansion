@@ -8,6 +8,7 @@ import { cast } from './case.ts'
 import { sheet, sceneArt } from './stage.ts'
 import { files } from './audio.ts'
 import { cellSize } from './walk.ts'
+import { packGuest, proneSource } from './packGuest.mjs'
 
 // Original last-row cells vary in scale and sometimes include the previous
 // row's coat. Frame each bust by its face, keeping the shoulders below the rim.
@@ -33,9 +34,10 @@ for (const r of rooms.keys()) {
 }
 
 const stamp = statSync('game/pack.mjs').mtimeMs
-function needs(src, out) {
+const guestStamp = statSync('game/packGuest.mjs').mtimeMs
+function needs(src, out, extraStamp = 0) {
   mkdirSync(dirname(out), { recursive: true })
-  return !existsSync(out) || statSync(out).mtimeMs < Math.max(stamp, statSync(src).mtimeMs)
+  return !existsSync(out) || statSync(out).mtimeMs < Math.max(stamp, statSync(src).mtimeMs, extraStamp)
 }
 async function writePortraits(src, id) {
   const strip = dest + 'portraits/' + id + '.webp'
@@ -62,15 +64,31 @@ async function write(name) {
   const hero = !name.includes('/')
   const src = hero ? 'game/' + name : 'public/assets/' + name
   const out = dest + name.replace('.png', '.webp')
+  if (name === 'characters/butler.png') {
+    // The standing figure and portrait share a sheet, with the shoulder extending below the towel.
+    const portrait = dest + 'portraits/butler.webp'
+    if (needs(src, portrait))
+      await sharp(src).extract({ left: 558, top: 160, width: 690, height: 690 })
+        .resize(208).webp({ quality: 94 }).toFile(portrait)
+    if (needs(src, out))
+      await sharp(src).extract({ left: 0, top: 0, width: 525, height: 1254 })
+        .composite([{ input: Buffer.from('<svg width="525" height="1254"><path d="M410 760H525V1254H410Z"/></svg>'), blend: 'dest-out' }])
+        .webp({ quality: 93 }).toFile(out)
+    return
+  }
   const guest = cast.find((_, g) => name === sheet(g))
   if (guest) await writePortraits(src, guest.id)
-  if (!needs(src, out)) return
+  const prone = guest && proneSource(guest.id)
+  const modified = guest ? Math.max(guestStamp, prone ? statSync(prone).mtimeMs : 0) : 0
+  if (!needs(src, out, modified)) return
   const encoder = sharp(src)
-  if (name === 'evidence.png') {
+  if (guest) {
+    await packGuest(encoder, guest.id)
+  } else if (name === 'evidence.png') {
     // Three exhibits across, two variants down. Keep every cell square.
     encoder.resize(960, 640)
-  } else if (name.startsWith('characters/')) {
-    encoder.resize(960, name === sheet(-1) ? 960 : 1440, { fit: 'fill' })
+  } else if (name === sheet(-1)) {
+    encoder.resize(960, 960, { fit: 'fill' })
   } else if (name.startsWith('walls/')) {
     // Match the full canvas width so the carved details survive packing.
     encoder.resize(1650, 324, { fit: 'fill' })

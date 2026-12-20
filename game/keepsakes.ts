@@ -8,85 +8,76 @@ type Keepsake = {
   reply: string
 }
 
-// A personal effect is an invitation to ask about the victim. The person
-// who recognises it may still be a witness, an accomplice in Ward’s plan,
-// or the murderer. Nothing here establishes an alibi.
+// These connections predate the private meeting. The friend can be the killer.
 export const keepsakes = {
   accountant: {
     guest: 'debutante',
-    detail:
-      'In Otis’s breast pocket is a dance card belonging to Clara Wynn. Two columns of figures run down the back.',
-    question: 'Clara, why was Otis doing sums on your dance card?',
+    detail: '{first} was carrying a shorthand note signed by {guest}.',
+    question: '{given}, what did you write down for {first}?',
     reply:
-      'I asked him to check what was left of my inheritance. He did one column from the figures my guardian gave me and one from memory. He offered to sit beside me when I told Mother’s solicitor.',
+      'The names of everyone at dinner. He wanted to know if there was a place for the host. I counted the chairs twice. There were just ten.',
   },
   antiquarian: {
     guest: 'magician',
-    detail: 'A receipt in Felix’s wallet records the sale of a gold watch by Silas Pike for one penny.',
-    question: 'Did you really sell Felix a gold watch for a penny?',
+    detail: 'A watch in {first}’s pocket is engraved with the name {guest}.',
+    question: '{given}, why did {first} have your watch?',
     reply:
-      'It was Dad’s. I needed money and Felix knew I’d never take a handout. A penny on paper. The rest came in an envelope marked “wages”. I spent ten Saturdays polishing his silver and got the watch back last week.',
+      'It was Dad’s. I asked him to value it over dinner. He said he’d give it back before we left. I’d almost forgotten about it.',
   },
   chauffeur: {
     guest: 'curator',
-    detail:
-      'Jack had a packet of sweet pea seeds in his pocket. On the flap, in pencil, “Ask Ada which way up.”',
-    question: 'Ada, did you give Jack these seeds?',
+    detail: 'In {first}’s pocket is a fare receipt made out to {guest}.',
+    question: '{given}, did {first} drive you here?',
     reply:
-      'He’d got a little allotment down by the river. We’d been arguing for a fortnight about whether he could beat me at the flower show. I wish I’d told him you can plant them any way up.',
+      'Yes. We compared invitations in the car. Even the little smudge on the last line was the same. Whoever sent them printed a whole batch.',
   },
   columnist: {
     guest: 'correspondent',
-    detail:
-      'In Iris’s bag is a photograph of two young reporters on a bicycle. Ruth Hart is riding on the handlebars.',
-    question: 'Where was this photograph of you and Iris taken?',
+    detail: '{first} kept a photograph of herself and {guest} outside the Chronicle office.',
+    question: '{given}, how did you and {first} know each other?',
     reply:
-      'Outside the county court. We had one bicycle between us. I got the trials and she got the weddings. On the way home we’d swap notebooks and see who’d had the better day.',
+      'We used to share a desk. She rang this morning to ask if I knew who owned the Hall. Our old editor had tried to find out when it changed hands. He got nowhere.',
   },
   correspondent: {
     guest: 'columnist',
-    detail:
-      'Ruth carried a cutting from the Chronicle. A paragraph about a wedding in the society column has been circled. The byline is Iris West’s.',
-    question: 'Iris, why would Ruth save a paragraph about a wedding?',
+    detail: 'In {first}’s wallet is a telegram from {guest}. “I got one too. See you at dinner.”',
+    question: '{given}, what had you and {first} both received?',
     reply:
-      'Read down the first letters. They spell “HOME”. She was stuck in Vienna and I couldn’t get a cable through to her. It meant I’d found the fare.',
+      'The invitation. We knew each other from the paper. He thought it was a prank until I read mine out to him over the telephone.',
   },
   curator: {
     guest: 'accountant',
-    detail:
-      'Ada’s pocketbook holds a payslip signed by Otis Bell. She has crossed out the word “boy” and written “gardener”.',
-    question: 'Mr Bell, who was Ada trying to get a raise for?',
+    detail: 'Inside {first}’s notebook is a nursery invoice signed by {guest}.',
+    question: 'Mr {last}, did you work with {first} at the gardens?',
     reply:
-      'Young Tom’s. He turned twenty-one in April. Sir Edgar kept him on a boy’s wage. Ada came to my desk every Friday until I made up the difference. I finally paid him this week.',
+      'I check their accounts every spring. She brought that bill along because the delivery address was Rookwood Hall. Even the nursery sends its bills to a solicitor. There’s no owner’s name.',
   },
   debutante: {
     guest: 'vocalist',
-    detail:
-      'Clara was carrying a theatre programme. Beside Viola Reed’s name someone has written “Monday, stage door, ten sharp.”',
-    question: 'Viola, what was Clara coming to the theatre for on Monday?',
+    detail: '{first} had a theatre programme with a message from {guest}. “I’ll wait for you by the gates.”',
+    question: '{given}, why did you meet {first} outside?',
     reply:
-      'An audition. Her guardian thinks she takes singing lessons for the pleasure of it. I was going to let her have the good dressing room for the morning.',
+      'She takes singing lessons with me. When we found out we’d both been invited, she asked if we could walk in together. She didn’t like the idea of coming here alone.',
   },
   magician: {
     guest: 'antiquarian',
-    detail: 'Silas had a playing card stitched inside his cuff. On it is the name of Felix Crow’s shop.',
-    question: 'Mr Crow, why would Silas sew your trade card into his cuff?',
+    detail: '{first} had a receipt from {guest} for a small lockable case.',
+    question: 'Mr {last}, did {first} tell you why he needed a case?',
     reply:
-      'That’s the first trick I taught him. You show the gentleman an empty hand, then offer him your card. Silas was eight. He spent the rest of that summer sending customers into my shop.',
+      'He was expecting to take some papers home tonight. He picked the smallest case that would hold a foolscap sheet and tried the lock three times.',
   },
   surgeon: {
     guest: 'chauffeur',
-    detail:
-      'A photograph in Dr Moss’s wallet shows a small boy at the wheel of a motorcar. On the back is the name Jack Vale.',
-    question: 'Jack, why did Dr Moss carry a photograph of you?',
+    detail: 'Dr {surname}’s diary lists a booking with {guest} for half past eleven tonight.',
+    question: '{given}, were you taking Dr {surname} home?',
     reply:
-      'He set my leg after a cart went over it. I was eight. He promised me a turn at the wheel if I walked to his gate unaided. Took me till Christmas.',
+      'I’d agreed to drive him after dinner. He came over just after ten and asked if we could leave a little later. He had something to settle first.',
   },
   vocalist: {
     guest: 'surgeon',
-    detail: 'In Viola’s bag, a silver lozenge tin bears the inscription “For the first encore. E. Moss.”',
-    question: 'Dr Moss, when did you give Viola this tin?',
+    detail: '{first} carried a lozenge tin engraved “For the first encore. {initial}. {last}.”',
+    question: 'Dr {last}, how long had you known {first}?',
     reply:
-      'Before her first concert. She was so frightened she couldn’t speak. I prescribed a sweet and a glass of water. By the time she took her third bow she’d forgotten all about me.',
+      'Since her first concert. She came to me before dinner, shaking just as badly as she did that night. She’d brought the invitation to see if I could tell her who sent it.',
   },
 } satisfies Record<Person, Keepsake>

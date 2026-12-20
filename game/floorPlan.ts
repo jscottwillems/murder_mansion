@@ -1,4 +1,4 @@
-import { cast, evidence, known, type Run } from './case.ts'
+import { guestName, evidence, known, type Run } from './case.ts'
 import { night, occupants } from './night.ts'
 import { rooms } from './house.ts'
 import details from './floorPlan.svg?raw'
@@ -134,10 +134,10 @@ export function floorPlan(s: Run, pin: string, search: string) {
     const body =
       s.scene === i ? { guest: s.victim, examined: s.body } : night(s).deaths.find((d) => d.room === i)
     const dead = body && !body.examined
-    const names = guests.map((g) => cast[g].name)
+    const names = guests.map((g) => guestName(s, g))
     if (body)
       names.push(
-        `<span class="deceased" aria-label="${cast[body.guest].name}, dead">† ${cast[body.guest].name}</span>`,
+        `<span class="deceased" aria-label="${guestName(s, body.guest)}, dead">† ${guestName(s, body.guest)}</span>`,
       )
     const witness =
       s.mode !== 0 &&
@@ -150,8 +150,8 @@ export function floorPlan(s: Run, pin: string, search: string) {
     buttons.push(`<button data-key="room:${i}" class="room ${visited ? 'visited' : ''}"
         ${here ? 'aria-current="location"' : ''} style="${geometry(shape)}">
       <span class="room-label">
-        ${here ? pin : ''}<strong>${rooms[i].name}</strong>
-        <span class="roster">${names.join('<br>') || 'Empty'}</span>
+        ${here ? pin : ''}<strong>${rooms[i].name}${id === 'dining' ? ' · Butler' : ''}</strong>
+        <span class="roster">${names.join('<br>') || (id === 'dining' ? 'No guests' : 'Empty')}</span>
         <small><span class="${dead || witness ? 'lead' : ''}">${status}</span>
         <span aria-label="${count} of 4 furnishings searched">${search}${count}/4</span></small>
       </span>

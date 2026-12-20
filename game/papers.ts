@@ -7,87 +7,81 @@ type Interview = {
   answer: string
 }
 
-// Each guest knows their own part in Miss Ward’s plan. Any document can
-// occupy their assigned spot, including one found before this interview.
+// Every guest can notice any hidden copy. Their answers describe what
+// they can independently confirm about the preparations for dinner.
 export const papers = {
   accountant: {
-    prompt: 'Mr Bell, did anyone ask you to do any work during the ball?',
+    prompt: 'Did you notice any blue envelopes while you were here?',
     reply:
-      'Miss Ward brought me a sum to check. We did it twice on the back of the menu. Then she asked me to leave something for a reporter. I put it {place}.',
-    show: 'I found this page. What were you adding up for Miss Ward?',
+      'One caught my eye while I was going over my notes. A corner of blue paper was sticking out {place}.',
+    show: 'I found this page in the envelope. Do you know who paid for the dinner?',
     answer:
-      'Five pounds a term since she took up teaching here. I’d entered every payment as a sale of orchids. She wanted to know if I’d swear to the total. I will.',
+      'The caterer asked me to witness a cash payment at the gate. A clerk from the village solicitors paid the bill. I asked for a name to put on the receipt. He gave me the firm’s.',
   },
   antiquarian: {
-    prompt: 'Mr Crow, did you come here on business?',
+    prompt: 'Did you see any papers tucked away in the house?',
     reply:
-      'I came to collect a clock. Miss Ward had asked to borrow my packing case. When the butler offered to carry it, I took her things out and left them {place} for her man from the press.',
-    show: 'You risked Sir Edgar’s custom over this page. Why?',
+      'Yes. I was looking at the furniture after dinner and noticed a blue envelope {place}. I left it alone.',
+    show: 'Does this page remind you of anything else you saw here?',
     answer:
-      'A friend of mine paid Sir Edgar with the best pieces in his shop. I valued them. By Easter the poor chap was paying rent on an empty room.',
+      'The empty picture hooks upstairs. I used to value the contents for the previous owners. There’s always been a family portrait on that landing until now.',
   },
   chauffeur: {
-    prompt: 'Were you due to meet anyone at the bridge, Mr Vale?',
-    reply:
-      'A chap from the press. I was to meet him at the bridge. Miss Ward had me leave something for him {place}. By the time I got down to the river, his headlamps were all I could see across the water.',
-    show: 'What made you agree to help get this page to the press?',
+    prompt: 'Did you spot a blue envelope anywhere?',
+    reply: 'Yes, when I came back in from parking the car. I could see one {place}.',
+    show: 'I found this page. Did you bring anyone here while they were preparing for dinner?',
     answer:
-      'I drove Sir Edgar round the village on paydays. One woman used to come out with her purse open and tip the lot into his hand. He’d count it in the car and send me back for the odd shilling.',
+      'I drove the old housekeeper to the station this morning. She kept asking if I’d seen a man following us. She said she’d left copies of her orders behind.',
   },
   columnist: {
-    prompt: 'What brought you here tonight, Miss West?',
-    reply:
-      'Miss Ward wanted to meet a reporter I trust. He couldn’t get across the bridge. Look {place}. That’s where she asked me to leave his share of the story.',
-    show: 'Would the Chronicle print what’s on this page?',
+    prompt: 'Did you see any blue envelopes around the house?',
+    reply: 'I saw one {place}. It had “For the Chronicle” on the front. I was going to go back for it.',
+    show: 'Would your editor investigate if I gave him this page?',
     answer:
-      'With one page the editor would ring Sir Edgar and ask for a comment. Bring me three and I’ll take the lot straight to the proprietor.',
+      'He’ll want something to back it up. Give him three of those documents and he’ll send someone to the solicitors in the morning.',
   },
   correspondent: {
-    prompt: 'What brings a foreign correspondent to a village ball?',
-    reply:
-      'Miss Ward asked me to help get a story out of this house. We agreed I’d leave my part {place}. A colleague was coming for it until the bridge went under.',
-    show: 'If this page goes to your paper, who’s prepared to speak in public?',
+    prompt: 'Did you see anything addressed to the press?',
+    reply: 'A blue envelope with the Chronicle’s name on it. I saw it {place} on my way to dinner.',
+    show: 'I found this page. Have you tried to trace the owner yourself?',
     answer:
-      'Miss Ward will put her name to the story. She’s asked us to leave the other families out of the paper. Some of them still work for Sir Edgar.',
+      'I went to the newspaper office before coming here. Even the announcement of the purchase was signed by a solicitor on behalf of a private client.',
   },
   curator: {
-    prompt: 'Miss Finch, who did you come to the ball with?',
-    reply:
-      'Miss Ward walked up the lane with me. She kept stopping to practise what she’d say to the reporter. My part was simple. I left something for him {place}, just as she asked.',
-    show: 'How did you and Miss Ward come to be passing this page to a reporter?',
+    prompt: 'Did you see where any of the blue envelopes were hidden?',
+    reply: 'I saw the edge of one {place}. It looked as if somebody had pushed it there in a hurry.',
+    show: 'I found this page. Did anyone at the gardens work on the dinner?',
     answer:
-      'She brought her class to see the orchids. One little boy asked which ones his mother had paid for. Then three more hands went up. We hadn’t sold a single plant to the village.',
+      'One of our apprentices brought the flowers. He said the housekeeper was copying out orders when he arrived. She asked him to fetch more envelopes.',
   },
   debutante: {
-    prompt: 'Who did you spend the evening with, Miss Wynn?',
+    prompt: 'Did you come across a blue envelope tonight?',
     reply:
-      'My guardian, mostly. Miss Ward borrowed me for a dance so we could talk. She needed someone to make a delivery for the press. I slipped away while he was playing cards and left it {place}.',
-    show: 'Did your guardian know you’d been trusted with this page?',
+      'Yes. I spotted one {place}. I thought it might be part of the invitation until I saw the name of the newspaper.',
+    show: 'Does the handwriting on this page look familiar?',
     answer:
-      'He’d have taken it straight to Sir Edgar. I found out last week where the money for my music lessons goes. My teacher hasn’t had a penny since May. Sir Edgar has.',
+      'It’s the old housekeeper’s. She used to send me a birthday card every year. I’d know those enormous capital letters anywhere.',
   },
   magician: {
-    prompt: 'What did you do in the interval, Mr Pike?',
+    prompt: 'Did you see any papers someone was trying to hide?',
     reply:
-      'Changed coats twice. The first change was part of the act. Miss Ward stitched a parcel inside the second coat. I cut it loose and left it {place} for a fellow from the press.',
-    show: 'Why all the precautions over one page?',
+      'A bit of blue paper was showing {place}. I make a living hiding things. That’s the sort of thing I notice.',
+    show: 'I found this page. Did anyone on the staff talk to you about the dinner?',
     answer:
-      'Sir Edgar pays a man to go through the performers’ bags before we leave. My assistant caught him at it last Christmas. That’s why Miss Ward wanted somebody from outside to collect everything.',
+      'The cook did, in the village this morning. She was pleased to have the evening off. It struck me as odd, with ten people coming to dinner.',
   },
   surgeon: {
-    prompt: 'Did anyone need a doctor earlier this evening?',
-    reply:
-      'Miss Ward asked me to take her pulse. As soon as we were alone she admitted she was perfectly well. She needed a favour. I put a little parcel {place}. She said a reporter would collect it.',
-    show: 'What persuaded you to help Miss Ward with this page?',
+    prompt: 'Did you notice a blue envelope after you arrived?',
+    reply: 'Yes. I was looking for somewhere quiet to sit when I noticed one {place}.',
+    show: 'I found this page. Did you know the former housekeeper?',
     answer:
-      'For years I treated her for sleeplessness. It came on at the start of every school term. Last week she finally told me that was when Sir Edgar came for his money.',
+      'She was a patient of mine. She came to see me last week and asked if I knew the new owner. She’d worked here thirty years and had never been so much as introduced.',
   },
   vocalist: {
-    prompt: 'Did you get much of a break between songs, Miss Reed?',
-    reply:
-      'Miss Ward asked the band to play a waltz without me so I could run an errand. I had until the last bar to leave something {place} for a reporter.',
-    show: 'What did Miss Ward tell you when she gave you this page?',
+    prompt: 'Did you see any blue envelopes before dinner?',
+    reply: 'Yes. I arrived early and had a look round. There’s one {place}. A corner was showing.',
+    show: 'I found this page. Had you heard about the dinner before your invitation came?',
     answer:
-      'She asked if I remembered a benefit concert for the school. I sang for nothing that night. Sir Edgar took the whole collection and told her it would cover what she owed him until Christmas.',
+      'My agent had. A solicitor rang him to check when I’d be free. He assumed it was for a performance. It seems they planned the evening around our diaries.',
   },
 } satisfies Record<keyof typeof voices, Interview>
