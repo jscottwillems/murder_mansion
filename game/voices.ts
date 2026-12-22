@@ -91,7 +91,7 @@ export const voices = {
     ],
     register: 'Yes. I put mine straight in my coat when I came downstairs.',
     denial: 'No, you’ve got one of those wrong.',
-    aftermath: 'I got as far as the front door. I knew how it would look if I ran.',
+    aftermath: 'I made for the front door, but stopped. I knew how it would look if I ran.',
   },
   columnist: {
     greeting: '{guest}, from the Chronicle. My editor knows I’m here. He’ll be expecting a story.',
@@ -253,10 +253,10 @@ export const voices = {
     ],
     register: 'I did. If you can’t read the signature, I’m afraid that’s quite usual.',
     denial: 'No. There’s a discrepancy there.',
-    aftermath: 'I could have called for help. I chose to leave.',
+    aftermath: 'I could have summoned help after the first attack. Instead, I left.',
   },
   vocalist: {
-    greeting: 'I’m {guest}. Would you come a little closer? I’m resting my voice between shows.',
+    greeting: 'I’m {guest}. Would you come a little closer? I’m not sure my voice will carry just now.',
     opener: 'What persuaded you to come to dinner?',
     stories: [
       [

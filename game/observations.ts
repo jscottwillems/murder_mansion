@@ -36,7 +36,7 @@ export const observations = [
   ],
   [
     'behind the gilt ornament under glass',
-    'The little glass door sticks. The only thing inside is a single gilt ornament on red velvet.',
+    'The little glass door sticks. The thing inside is a single gilt ornament on red velvet.',
     'inside the',
   ],
   [
@@ -53,7 +53,7 @@ export const observations = [
   ],
   [
     'under the rim of the stone basin',
-    'You run a hand under the rim. The water is cold enough to numb your fingers. All you bring up is grit.',
+    'You run a hand under the rim. The water is cold enough to numb your fingers. Grit clings to your fingers.',
     'under the rim of the',
   ],
   [
@@ -114,7 +114,7 @@ export const observations = [
   // Ballroom
   [
     'inside the brass horn',
-    'You peer down the horn. The only thing caught in the bend is a twist of paper from a party cracker.',
+    'You peer down the horn. The thing caught in the bend is a twist of paper from a party cracker.',
     'inside the horn of the',
   ],
   [
@@ -129,7 +129,7 @@ export const observations = [
   ],
   [
     'down the side of the grey upholstered seat',
-    'A sixpence has slipped down the back of the settee. The velvet has worn smooth around it.',
+    'A button has slipped down the back of the settee. The velvet has worn smooth around it.',
     'down the side of the',
   ],
 

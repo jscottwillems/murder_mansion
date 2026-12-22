@@ -41,7 +41,7 @@ import {
   FileText,
   MapPin,
 } from 'lucide'
-import { askButler, butler, butlerCost, butlerLimit, butlerTopics, questionsLeft } from './butler.ts'
+import { askButler, butler, butlerTopics, hintCost } from './butler.ts'
 import { diningRoom, rooms, furnishing, roomOf, searchStep } from './house.ts'
 import { dawn, deathOf, night, type Death } from './night.ts'
 import { clock } from './clock.ts'
@@ -256,6 +256,7 @@ function home() {
   if (!saved) toast('This browser can’t save your progress.')
 }
 let bulletin = ''
+const coinArt = '<span class="coin" aria-hidden="true">1</span>'
 let actionStart: number | undefined
 function show(key: string, kicker: string, title: string, body: string, style = '', returnTo = '') {
   stage.cancel()
@@ -297,6 +298,7 @@ function show(key: string, kicker: string, title: string, body: string, style = 
     focus ??
     veil.querySelector<HTMLButtonElement>('.choices button, .modes .chosen') ??
     veil.querySelector('button')
+  if (target && veil.querySelector('#coin-pickup')) target.setAttribute('aria-describedby', 'coin-pickup')
   target?.focus({ preventScroll: true })
   if (scroll) veil.querySelector('.modal')!.scrollTop = scroll
 }
@@ -378,7 +380,7 @@ function help() {
       <li><strong>Watch for further attacks</strong>The killer seeks out isolated guests and won’t strike in your room. If a witness dies, examine their belongings for free. Their notes may preserve a lead.</li>
       <li><strong>Compare the clues</strong>Press J and open Guests. Match your three clues to the butler’s record of what each guest received. Click a name to cross it off.</li>
       <li><strong>Make one accusation</strong>Identify the weapon and motive for the first murder. At six the search ends, but you can still review your journal and accuse.</li>
-      <li><strong>Ask the butler</strong>Mr Pritchard answers up to ${butlerLimit} questions per case in the Dining Room. Each costs the full statement rate. After examining the victim, you can spend one question on a room hint if you still need a lead. You can review answers for free in your journal.</li>
+      <li><strong>Ask the butler</strong>Mr Pritchard answers for ${hintCost} coins each in the Dining Room, without using time. Examine the victim for room hints. Find coins in furnishings or conversations.</li>>
       <li><strong>House papers</strong>Blue envelopes hold copies of the orders for tonight. Find three to ask the Chronicle to investigate who arranged the dinner. This is optional.</li>
     </ol>`,
     'wide',
@@ -447,7 +449,7 @@ function timeCost(minutes: number, verb?: string) {
 function pin(m: Target, i: number) {
   if (m.kind === 'butler')
     return `<button class="pin ask butler" aria-labelledby="pin-name-${i}" data-key="pin:${i}">
-      <i>${icon('MessageCircle')}</i><span id="pin-name-${i}">${m.name}<small>Butler · ${questionsLeft(s) && s.elapsed < dawn ? butlerCost(s) + ' min' : 'Closed'}</small></span></button>`
+      <i>${icon('MessageCircle')}</i><span id="pin-name-${i}">${m.name}<small>Butler · ${s.elapsed < dawn ? hintCost + ' coins' : 'Closed'}</small></span></button>`
   const verb = { body: 'examine', search: 'search', ask: 'question' }[m.kind]
   const later = m.kind === 'body' && m.id !== s.victim
   const cost = price(s, m.kind, m.id)
@@ -482,7 +484,7 @@ function refresh() {
   get('pins').innerHTML = stage.markers.map(pin).join('')
   positionPins()
   get('bar').innerHTML = `
-    <div class="readouts"><span>${icon('Fingerprint')}${evidence(s).filter(Boolean).length}/3 clues</span><span>${icon('FileText')}${documents(s).length} ${documents(s).length === 1 ? 'page' : 'pages'}</span></div>
+    <div class="readouts"><span>${icon('Fingerprint')}${evidence(s).filter(Boolean).length}/3 clues</span><span>${icon('FileText')}${documents(s).length} ${documents(s).length === 1 ? 'page' : 'pages'}</span><span>${coinArt}${s.coins ?? 0} ${s.coins === 1 ? 'coin' : 'coins'}</span></div>
     ${button('map', 'Map <kbd>M</kbd>', 'MapIcon')}${button('journal', 'Journal <kbd>J</kbd>', 'BookOpen')}
     ${s.level >= 1 ? small('scan', 'Look for hidden documents with the brass lens', 'Eye') : ''}
     ${button('accuse', 'Accuse', 'Scale', 'red')}
@@ -526,6 +528,7 @@ function scan() {
 }
 function charge(kind: TimedAction | 'butler', id: number) {
   const prior = s.elapsed
+  const priorCoins = s.coins ?? 0
   const count = night(s).deaths.length
   if (kind === 'butler' ? askButler(s, id) : investigate(s, kind, id)) {
     save()
@@ -540,6 +543,11 @@ function charge(kind: TimedAction | 'butler', id: number) {
     } else if (Math.floor(prior / 60) !== Math.floor(s.elapsed / 60)) sound.cue('hour')
     if (s.elapsed === dawn && prior < dawn) toast('It’s six. Review your notes and make your accusation.')
     refresh()
+    if ((s.coins ?? 0) > priorCoins) {
+      bulletin += `<div id="coin-pickup" role="status">${coinArt}
+        +1 coin ${kind === 'search' ? 'found' : 'received'} · Balance: ${s.coins}</div>`
+      sound.cue('coin')
+    }
     return true
   }
   return false
@@ -608,30 +616,24 @@ function select(m: Target) {
 const staffPortrait = `<span class="portrait staff" aria-hidden="true" style="--face:url('${portraitRoot}butler.webp');--expression:0%"></span>`
 function butlerStatus() {
   if (s.elapsed >= dawn) return 'Interviews ended at six.'
-  const left = questionsLeft(s)
-  if (!left) return 'No questions left. Review his answers in Statements.'
-  return `${left} ${left === 1 ? 'question' : 'questions'} left · ${butlerCost(s)} min per question.`
+  return `Each answer: ${hintCost} coins · Balance: ${s.coins ?? 0}.`
 }
 function talkButler(index?: number) {
   if (s.room !== diningRoom) return
   if (index !== undefined && !charge('butler', index)) return
   const last = s.butlerNotes?.at(-1)
   const topics = butlerTopics(s)
-  const welcome = topics.length
-    ? 'I can answer two questions before I have to see to the guests, Detective. What would you like to know?'
-    : 'It’s six, Detective. I must see the guests out.'
+  const welcome = s.elapsed >= dawn ? 'It is six, Detective. I must see the guests out.' : 'What would you like to know, Detective?'
   const menu = topics
     .map((turn) =>
       button(
         'butler:' + turn.index,
-        '<span>' + turn.prompt + '</span>' + timeCost(butlerCost(s)),
+        '<span>' + turn.prompt + '</span><span>' + hintCost + ' coins</span>',
         turn.index ? 'CircleHelp' : 'Search',
       ),
     )
     .join('')
-  const hint = !s.body && topics.length
-    ? ' Examine the victim first to ask for a room hint.'
-    : topics.some((t) => t.index === 0) ? ' One question can be a room hint.' : ''
+  const hint = s.elapsed >= dawn ? '' : !s.body ? ' Examine the victim first for a hint.' : (s.coins ?? 0) < 3 ? ' Find coins in furnishings or through conversations.' : !topics.some((t) => t.index === 0) ? ' No new room hints available.' : ''
   show(
     'talk', 'Butler · Dining Room', butler,
     `${last ? '<p class="asked">' + last.prompt + '</p>' : ''}
@@ -751,7 +753,7 @@ function journal() {
         ${found[i] ? '' : small('room:' + r, 'Go to ' + rooms[r].name, 'MapPin')}</div>`
       })
       .join('')}`,
-    `<p>Mr Pritchard recorded the gloves, stair key and stamp each guest borrowed to examine the records and seal a statement. Each clue reveals one column. Select a name to cross it off or restore it, or a pin to visit.</p>
+    `<p>Mr Pritchard recorded the gloves, stair key and stamp each guest borrowed. Each clue reveals one column. Select a name to cross it off or restore it, or a pin to visit.</p>
     <div class="register"><div class="guest"><b>Guest</b>${labels.map((_, i) => '<b>' + (found[i] ? s.truth[i] : 'Clue ' + (i + 1)) + '</b>').join('')}<span></span></div>
     ${s.order
       .map((g) => {

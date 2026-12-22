@@ -124,6 +124,12 @@ export class Sound {
   }
   cue(id: string) {
     if (!this.gain()) return
+    if (id === 'coin') {
+      this.tone(1319, 0.14, 0.13)
+      this.tone(2638, 0.08, 0.04)
+      this.tone(1976, 0.38, 0.11, 0.085)
+      return
+    }
     if (['piano', 'note', 'hour', 'found', 'end'].includes(id)) {
       const a = new Audio('./assets/audio/' + files[id])
       a.volume = this.gain() * oneShotGain

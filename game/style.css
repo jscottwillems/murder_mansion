@@ -481,6 +481,46 @@ canvas {
 .readouts svg {
   margin-right: 7px;
 }
+.coin {
+  display: inline-grid;
+  place-items: center;
+  width: 1.8em;
+  height: 1.8em;
+  margin-right: 7px;
+  vertical-align: middle;
+  border-radius: 50%;
+  border: 1px solid #ffe194;
+  background: linear-gradient(135deg, #b16a16, #fff1a1 36%, #e4a331 70%, #ffdf78);
+  box-shadow: inset 0 0 0 0.12em #edb643, inset 0 0 0 0.2em #97520e, 0 0.13em #864409;
+  color: #804108;
+  text-shadow: 0 1px #fff1ad;
+  font: bold 12px/1 Georgia, serif;
+}
+#coin-pickup {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin: 10px auto;
+  padding: 6px 14px;
+  border: 1px solid #bd9452;
+  border-radius: 6px;
+  background: #142121;
+  color: #ffe3a1;
+  font: 600 16px/1.25 'Source Sans 3', sans-serif;
+}
+#coin-pickup .coin {
+  flex: none;
+  font-size: 20px;
+}
+#app:not(.still) #coin-pickup .coin {
+  animation: coin-flip 680ms ease-out;
+}
+@keyframes coin-flip {
+  from { transform: translateY(6px) rotateY(0) scale(0.65); }
+  42% { transform: translateY(-10px) rotateY(180deg) scale(1.15); filter: brightness(1.35); }
+  80% { transform: translateY(2px) rotateY(360deg); }
+  to { transform: translateY(0) rotateY(360deg); }
+}
 .hint {
   text-align: right;
 }

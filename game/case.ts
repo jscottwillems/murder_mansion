@@ -270,6 +270,8 @@ export function generate(seed: number, mode: number, level: number, previous?: P
     witnesses,
     elapsed: 0,
     body: false,
+    coins: 0,
+    hinted: [] as number[],
     searched: [] as number[],
     asked: [] as number[],
     beforeReport: [] as number[],
@@ -577,7 +579,7 @@ export function finding(s: Run, p: number) {
       ? 'The loose threads match the ones in ' + guestName(s, s.victim) + '’s fist.'
       : 'A few long threads still cling to the seam.'
     return (
-      'The guests wore black leather gloves to handle the records without leaving fingerprints. This torn cuff exposes the ' +
+      'This black leather glove resembles those borrowed by the guests. Its torn cuff exposes the ' +
       lining +
       ' lining. ' +
       match
@@ -664,7 +666,7 @@ function account(s: Run) {
     deaths.length === 1
       ? ' I thought ' + guestName(s, deaths[0].guest) + ' had seen me. That’s why I killed again.'
       : deaths.length
-        ? ' I went after the others because I thought they’d seen me.'
+        ? '  I killed the others because I thought they’d seen me.'
         : ''
   return aboutVictim(
     s,
@@ -750,6 +752,8 @@ export function investigate(s: Run, kind: TimedAction, id: number) {
     }
     if (kind === 'ask' && !s.body) (s.beforeReport ??= []).push(id)
     seen.push(id)
+    const roll = Math.abs(Math.sin(s.seed * 12.9898 + id * 78.233 + (kind === 'ask' ? 37 : 0)) * 43758.5453) % 1
+    if ((kind === 'search' || kind === 'ask') && roll < (kind === 'search' ? 0.5 : 0.35)) s.coins = (s.coins ?? 0) + 1
   }
   if (cost) advanceNight(s, cost, kind === 'search' || kind === 'body' ? undefined : id)
   return true

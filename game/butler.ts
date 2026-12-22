@@ -1,17 +1,14 @@
-import { background, costs, evidence, guestName, invitation, known, type Run } from './case.ts'
+import { background, evidence, guestName, invitation, known, type Run } from './case.ts'
 import { diningRoom, roomOf, rooms } from './house.ts'
-import { advanceNight, dawn } from './night.ts'
+import { dawn } from './night.ts'
 
 export const butler = 'Samuel Pritchard'
-export const butlerLimit = 2
-export const questionsLeft = (s: Run) => Math.max(0, butlerLimit - (s.butlerNotes?.length ?? 0))
-// Use the statement rate without spending or applying the pocket watch perk.
-export const butlerCost = (s: Run) => Math.min(costs[s.mode].ask, dawn - s.elapsed)
+export const hintCost = 3
 
 // Never sell a destination the detective has already found or learned.
 function evidenceHint(s: Run) {
   if (!s.body) return ''
-  const missing = evidence(s).findIndex((found, i) => !found && !known(s, i))
+  const missing = evidence(s).findIndex((found, i) => !found && !known(s, i) && !(s.hinted ?? []).includes(i))
   if (missing < 0) return ''
   const room = roomOf(s.spots[missing])
   const where = room === rooms[diningRoom].name ? 'right here in the ' + room : 'in the ' + room
@@ -21,7 +18,7 @@ function evidenceHint(s: Run) {
 }
 
 export function butlerTopics(s: Run) {
-  if (!questionsLeft(s) || s.elapsed >= dawn) return []
+  if (s.elapsed >= dawn) return []
   return [
     { prompt: 'Where should I look next?', reply: evidenceHint(s) },
     {
@@ -60,11 +57,7 @@ export function butlerTopics(s: Run) {
     .map((turn, index) => ({ ...turn, index }))
     .filter(
       (turn) =>
-        turn.reply &&
-        !s.butlerNotes?.some((note) =>
-          // Earlier saves recorded only the text of a question.
-          note.index === undefined ? note.prompt === turn.prompt : note.index === turn.index,
-        ),
+        turn.reply && (s.coins ?? 0) >= hintCost && (turn.index === 0 || !s.butlerNotes?.some((note) => note.index === undefined ? note.prompt === turn.prompt : note.index === turn.index)),
     )
 }
 
@@ -74,6 +67,8 @@ export function askButler(s: Run, index: number) {
   const turn = butlerTopics(s).find((topic) => topic.index === index)
   if (!turn) return
   ;(s.butlerNotes ??= []).push(turn)
-  advanceNight(s, butlerCost(s))
+  s.coins = (s.coins ?? 0) - hintCost
+  if (index === 0) (s.hinted ??= []).push(evidence(s).findIndex((found, i) => !found && !known(s, i) && !(s.hinted ?? []).includes(i)))
+
   return turn
 }

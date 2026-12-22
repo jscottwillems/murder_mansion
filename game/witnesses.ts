@@ -24,7 +24,7 @@ export const witnesses = {
   },
   antiquarian: {
     flight:
-      'I didn’t get a good look. Someone rushed past me from the {scene} and knocked my cane aside. By the time I caught up, they were tucking a small bundle {place}.',
+      'Someone rushed past me from the {scene}, knocking my cane aside. By the time I caught up, their back was to me as they tucked a small bundle {place}.',
     keyQuestion: 'Did you see this key inside the bundle?',
     keyAnswer:
       'Just the end of it. I could see brass through a split in the leather. There was a dab of red on it even then.',
@@ -40,7 +40,7 @@ export const witnesses = {
     keyAnswer:
       'See where the leather comes loose? I saw that bit trailing between their fingers. They tucked it in with a thumb before they ran off.',
     meeting:
-      'Five past eleven, roughly. {victim} asked if I could wait nearby in case a meeting went badly. I saw them hide an envelope {place}. Then I lost sight of them.',
+      'At about five past eleven, {victim} asked me to stay close in case a meeting went badly. Before leaving, they hid an envelope {place}. I did not see where they went.',
     letterQuestion: 'Did {victim} say why they agreed to meet the writer of this letter?',
     letterAnswer: 'Yes. I asked the same thing when I saw how their hands were shaking.',
   },
@@ -100,7 +100,7 @@ export const witnesses = {
   },
   surgeon: {
     flight:
-      'I was too far behind to recognise anyone. Someone ran out of the {scene}, stopped for breath and went on. When I caught up, I saw them hide a small bundle {place}.',
+      'I saw someone run out of the {scene}. They stopped for breath, then went on. By the time I caught up, their back was to me. I saw them hide a small bundle {place}, but never got a look at their face.',
     keyQuestion: 'Could you tell there was a key in the bundle?',
     keyAnswer:
       'I saw the teeth when they turned their hand. I thought it odd they’d wrapped it up like that.',
@@ -116,7 +116,7 @@ export const witnesses = {
     keyAnswer:
       'Yes. They dropped it just after I caught up. They picked it up, wound the leather tighter and put it out of sight.',
     meeting:
-      'Around eleven ten. {victim} wanted me to wait up until a private appointment was over. As we spoke, they tucked an envelope {place}.',
+      'Around eleven ten. {victim} asked me to wait up until a private appointment was over, and tucked an envelope {place} while we spoke.',
     letterQuestion: 'Did {victim} expect the meeting in this letter to take long?',
     letterAnswer: 'A few minutes at most. I asked why the meeting mattered so much.',
   },
