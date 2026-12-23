@@ -131,6 +131,54 @@ function setupAudio(t) {
   mixer.start()
   return { mixer, prefs, clips, steps }
 }
+test('The Foggy Case crossfades into the case score and returns on the title screen', (t) => {
+  const { mixer, prefs, clips } = setupAudio(t)
+  const tick = (room, count = 30) => {
+    for (let i = 0; i < count; i++) mixer.tick(room, { x: 0, y: 0 }, false, 0.1)
+  }
+  tick(-1)
+  const title = clips.get('./assets/audio/The Foggy Case.mp3')
+  const score = './assets/audio/Midnight in the Static.mp3'
+  assert.ok(title.loop && !title.paused && title.volume > 0)
+  assert.ok(!clips.has(score))
+  const level = title.volume
+  tick(2, 1)
+  assert.ok(title.volume < level && title.volume > 0 && clips.get(score).volume > 0)
+  tick(2)
+  assert.ok(title.paused && !clips.get(score).paused)
+  prefs.music /= 2
+  tick(-1)
+  assert.ok(!title.paused && clips.get(score).paused)
+  assert.ok(Math.abs(title.volume - level / 2) < 0.001)
+  prefs.mute = true
+  mixer.update()
+  tick(-1)
+  assert.ok(title.paused)
+})
+test('Blocked title autoplay waits for an interaction before retrying', async (t) => {
+  const { prefs, clips } = setupAudio(t)
+  const menu = new Sound(prefs)
+  const prompts = []
+  menu.onTitleBlocked = (blocked) => prompts.push(blocked)
+  let attempts = 0
+  t.mock.method(Audio.prototype, 'play', async function () {
+    if (++attempts === 1) throw new DOMException('Autoplay blocked', 'NotAllowedError')
+    this.paused = false
+  })
+  const tick = () => menu.tick(-1, { x: 0, y: 0 }, false, 0.1)
+  tick()
+  await new Promise((resolve) => setImmediate(resolve))
+  tick()
+  tick()
+  assert.deepEqual(prompts, [true])
+  assert.equal(attempts, 1)
+  menu.start()
+  assert.equal(attempts, 2)
+  assert.deepEqual(prompts, [true])
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(prompts, [true, false])
+  assert.ok(!clips.get('./assets/audio/The Foggy Case.mp3').paused)
+})
 test('Footfalls play distinct short samples immediately and respect effects and mute', async (t) => {
   const { mixer, prefs, steps } = setupAudio(t)
   await new Promise((resolve) => setImmediate(resolve))

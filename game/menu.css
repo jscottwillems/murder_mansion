@@ -121,7 +121,28 @@
   container-type: inline-size;
   text-shadow: 0 3px 20px #02070d;
 }
-#home[inert] #menu {
+#title-sound {
+  position: absolute;
+  right: clamp(14px, 3vw, 42px);
+  bottom: clamp(14px, 4vh, 42px);
+  background: #061016da;
+  border: 1px solid var(--edge);
+  font: 600 15px 'Source Sans 3', sans-serif;
+}
+#title-sound:is(:hover, :focus-visible) {
+  border-color: var(--gold);
+}
+@media (max-aspect-ratio: 6/5) {
+  #title-sound {
+    bottom: 12px;
+    right: 14px;
+  }
+  #home:has(#title-sound:not([hidden])) #menu {
+    padding-bottom: max(9dvh, 68px);
+  }
+}
+#home[inert] #menu,
+#home[inert] #title-sound {
   visibility: hidden;
 }
 h1 {

@@ -5,6 +5,63 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#08141a" />
     <link rel="preload" as="image" href="/assets/velvet.webp" />
+    <link rel="preload" as="image" href="/assets/rookwood.webp" />
+    <style>
+      /* Visible before the game bundle and its fonts arrive. */
+      #opening {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        color: #efd29b;
+        background: radial-gradient(ellipse, #380c17, #090509);
+        cursor: wait;
+      }
+      #opening .velvet {
+        position: absolute;
+        transform: none;
+      }
+      #opening .opening-mark {
+        position: relative;
+        text-align: center;
+        font: clamp(24px, 5vw, 44px)/1.3 Georgia, serif;
+        letter-spacing: 0.05em;
+        text-shadow: 0 2px 8px #000;
+      }
+      #opening svg {
+        display: block;
+        margin: 0 auto 12px;
+        width: min(230px, 65vw, 50vh);
+        height: auto;
+        stroke-width: 1.5;
+        filter: drop-shadow(0 2px 5px #100005);
+      }
+      #opening small {
+        display: block;
+        margin-top: 12px;
+        font: 14px Georgia, serif;
+        text-transform: uppercase;
+        letter-spacing: 0.25em;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #opening:not(.still) .hand {
+          transform-origin: center;
+          animation: wind-clock 4s steps(60) infinite;
+        }
+      }
+      @keyframes wind-clock {
+        to { transform: rotate(360deg); }
+      }
+      #opening.reveal {
+        background: transparent;
+      }
+      #opening.reveal .opening-mark {
+        opacity: 0;
+        transition: opacity 0.16s;
+      }
+    </style>
     <title>Murder Mansion • Rookwood Hall</title>
     <link
       rel="icon"
@@ -12,7 +69,23 @@
     />
   </head>
   <body>
-    <main id="app"></main>
+    <div id="opening" role="status">
+      <div class="velvet left"></div><div class="velvet right"></div>
+      <div class="opening-mark">
+        <svg aria-hidden="true" viewBox="0 0 240 100" fill="none" stroke="currentColor">
+          <path d="M0 50h66m108 0h66M41 45h22m114 0h22M41 55h22m114 0h22" />
+          <circle cx="120" cy="50" r="44" />
+          <circle cx="120" cy="50" r="40" />
+          <circle cx="120" cy="50" r="34" stroke-width="6" pathLength="60" stroke-dasharray=".5 4.5" />
+          <path d="M120 50l-14-14" stroke-width="3" />
+          <path class="hand" d="M120 57V21" stroke-width="2" />
+          <circle cx="120" cy="50" r="3" fill="currentColor" />
+        </svg>
+        Rookwood Hall
+        <small>Loading…</small>
+      </div>
+    </div>
+    <main id="app" inert></main>
     <script type="module" src="/game/main.ts"></script>
   </body>
 </html>

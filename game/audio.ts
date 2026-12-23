@@ -3,6 +3,7 @@ import { distance, rooms, type Point } from './house.ts'
 export type Preferences = { music: number; effects: number; mute: boolean; motion: boolean }
 export const files: Record<string, string> = {
   rain: 'rain.mp3',
+  title: 'The Foggy Case.mp3',
   theme: 'Midnight in the Static.mp3',
   clock: 'ticktock-loop.wav',
   fire: 'fire.mp3',
@@ -28,6 +29,8 @@ export class Sound {
   private steps?: AudioBuffer
   private stepIndex = 0
   private loops = new Map<string, HTMLAudioElement>()
+  private blocked = new Set<HTMLAudioElement>()
+  onTitleBlocked?: (blocked: boolean) => void
   private oneShots = new Set<HTMLAudioElement>()
   private next = 0
   private room = -1
@@ -36,6 +39,11 @@ export class Sound {
     this.prefs = p
   }
   start() {
+    // Retry inside the input event itself, where browsers allow audible playback.
+    for (const clip of this.blocked) {
+      this.blocked.delete(clip)
+      if (clip.volume > 0 && !document.hidden && !this.prefs.mute) this.play(clip)
+    }
     if (!this.ctx && window.AudioContext) {
       this.ctx = new AudioContext()
       this.master = this.ctx.createGain()
@@ -74,14 +82,29 @@ export class Sound {
   update() {
     if (this.master) this.master.gain.value = this.gain() * effectsGain
     this.oneShots.forEach((a) => (a.volume = this.gain() * oneShotGain))
-    if (this.prefs.mute || document.hidden)
+    if (this.prefs.mute || document.hidden) {
+      this.onTitleBlocked?.(false)
+      this.blocked.clear()
       this.loops.forEach((a) => {
         a.pause()
         a.volume = 0
       })
+    }
   }
   private play(a: HTMLAudioElement) {
-    void a.play().catch(() => {})
+    const title = a === this.loops.get('title')
+    void a.play().then(
+      () => {
+        if (title) this.onTitleBlocked?.(false)
+      },
+      (error) => {
+        if (!a.loop || error.name === 'AbortError' || !a.volume) return
+        // Never retry a denied autoplay request on every animation frame.
+        this.blocked.add(a)
+        if (error.name === 'NotAllowedError' && title) this.onTitleBlocked?.(true)
+        else if (error.name !== 'NotAllowedError') console.warn('Could not play', a.src, error)
+      },
+    )
   }
   private tone(freq: number, length: number, vol: number, delay = 0, pan = 0, kind: OscillatorType = 'sine') {
     const c = this.ctx
@@ -171,16 +194,24 @@ export class Sound {
     if (volume === 0 && a.volume < 0.002) {
       a.pause()
       a.volume = 0
-    } else if (a.paused && volume > 0) this.play(a)
+      if (this.blocked.delete(a) && id === 'title') this.onTitleBlocked?.(false)
+    } else if (a.paused && volume > 0 && !this.blocked.has(a)) this.play(a)
   }
   tick(room: number, player: Point, footfall: boolean, dt: number) {
-    if (!this.ctx || document.hidden || this.prefs.mute) return
+    if (document.hidden || this.prefs.mute) return
+    const music = this.prefs.music / 100
+    const title = room === -1 ? music * 0.34 : 0
+    if (!this.ctx) {
+      this.mix('title', title, dt)
+      return
+    }
     if (footfall) this.footstep()
     const active = rooms[room],
       gain = this.gain()
     const levels: Record<string, number> = {
+      title,
       rain: gain * (room === 2 ? 0.24 : 0.095),
-      theme: this.prefs.mute ? 0 : (this.prefs.music / 100) * (room === 5 ? 0.09 : 0.34),
+      theme: room === -1 ? 0 : music * (room === 5 ? 0.09 : 0.34),
     }
     if (room !== this.room) {
       this.room = room

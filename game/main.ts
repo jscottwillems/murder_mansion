@@ -88,7 +88,7 @@ import {
   type Profile,
 } from './case.ts'
 import { Sound, type Preferences } from './audio.ts'
-import { changeScene, travelling } from './curtain.ts'
+import { changeScene, openTitle, travelling } from './curtain.ts'
 import { Stage, prepare, warm, type Target } from './stage.ts'
 
 const icons = {
@@ -184,10 +184,14 @@ app.innerHTML = `<div id="home"><div class="backdrop" aria-hidden="true"><div cl
 <canvas id="puddles" width="920" height="331"></canvas>
 <div id="lightning"></div><canvas id="crows" width="1672" height="310"></canvas><canvas id="coat"></canvas>
 <canvas id="roses" width="1672" height="301"></canvas></div></div>
-<div class="rain"></div><section id="menu"></section></div>
+<div class="rain"></div><section id="menu"></section>
+<button type="button" id="title-sound" hidden>${icon('Volume2')}Enable sound</button></div>
 <section id="play" hidden><header id="hud"></header><div id="space"><div id="stage">
 <canvas id="scene" width="1650" height="900" aria-label="Rookwood Hall"></canvas><div id="pins"></div>
 </div></div><footer id="bar"></footer></section><div id="veil" hidden></div><div id="toast" role="status"></div>`
+sound.onTitleBlocked = (blocked) => {
+  get('title-sound').hidden = !blocked
+}
 const canvas = get<HTMLCanvasElement>('scene')
 const drawCoat = titleCoat(get<HTMLCanvasElement>('coat'))
 const drawCrows = titleCrows(get<HTMLCanvasElement>('crows'))
@@ -1047,9 +1051,11 @@ app.addEventListener('pointermove', (e) => {
     (e.target as Element).closest('.choices.keyboard')?.classList.remove('keyboard')
 })
 app.addEventListener('click', (e) => {
+  if (travelling || app.inert) return
   const el = (e.target as Element).closest<HTMLButtonElement>('button[data-key]')
-  if (!el || travelling) return
+  if (!el && playing) return
   sound.start()
+  if (!el) return
   sound.cue('click')
   act(el.dataset.key!)
 })
@@ -1092,7 +1098,7 @@ get('stage').onpointerleave = () => {
 }
 const arrows: Record<string, string> = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }
 window.addEventListener('keydown', (e) => {
-  if (travelling || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
+  if (app.inert || travelling || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
   const k = e.key.toLowerCase()
   sound.start()
   if (k === 'escape') {
@@ -1171,4 +1177,5 @@ function renderFrame(now: number) {
 }
 home()
 app.classList.toggle('still', !prefs.motion)
+void openTitle(app, prefs.motion)
 requestAnimationFrame(renderFrame)
